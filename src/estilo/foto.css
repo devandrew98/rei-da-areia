@@ -1,0 +1,70 @@
+/* Editor da foto dos campeões */
+.foto { display: flex; flex-direction: column; background: var(--noite); color: #fff; }
+.foto :focus-visible { outline-color: var(--sol); }
+.foto .painel { color: var(--tinta); }
+.foto-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: var(--topo) var(--lado) 8px; }
+.foto-topo .redondo { background: rgb(255 255 255 / 0.13); }
+.foto-formato { display: flex; padding: 4px; border-radius: 24px; background: rgb(255 255 255 / 0.13); }
+.foto-formato button { min-height: 40px; padding: 0 20px; border-radius: 20px; font-weight: 700; }
+.foto-formato [aria-checked='true'] { background: #fff; color: var(--tinta); }
+
+.foto-meio { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; padding: 2px 0 8px; }
+.palco { position: relative; border-radius: 14px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.palco.story { height: min(100cqh, calc((100cqw - 28px) * 16 / 9)); aspect-ratio: 9 / 16; }
+.palco.feed { height: min(100cqh, calc((100cqw - 28px) * 5 / 4)); aspect-ratio: 4 / 5; }
+.palco canvas { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--tinta); }
+.palco.mexe { cursor: grab; }
+.palco.mexe:active { cursor: grabbing; }
+
+/* linha de luz procurando os rostos */
+.varredura { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: rgb(3 17 31 / 0.35); display: grid; place-items: center; }
+.varredura i { position: absolute; left: 0; right: 0; height: 26%; background: linear-gradient(transparent, rgb(92 225 255 / 0.55)); border-bottom: 3px solid #b9f3ff; animation: varrer 1.15s ease-in-out infinite alternate; }
+.varredura p { position: relative; padding: 12px 18px; border-radius: 16px; background: var(--noite); font-weight: 700; }
+@keyframes varrer { from { top: -26%; } to { top: 100%; } }
+
+.alcas { position: absolute; pointer-events: none; border: 2px dashed #fff; border-radius: 12px; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7)); }
+.alcas button { position: absolute; width: 44px; height: 44px; margin: -22px; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+/* o alvo do dedo tem 44 px; a bolinha que aparece é menor para não tampar o rosto */
+.alcas button::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: #fff; z-index: -1; }
+/* Ficam para fora da coroa: o celular "puxa" o toque para o botão mais perto, e sem essa folga
+   arrastar uma coroa pequena acabava girando. */
+.alcas .alca-tirar { left: -24px; top: -24px; color: #fff; }
+.alcas .alca-tirar::before { background: var(--coral); }
+.alcas .alca-girar { left: calc(100% + 24px); top: calc(100% + 24px); color: var(--tinta); cursor: nwse-resize; }
+
+.foto-pe { display: grid; gap: 12px; padding: 0 var(--lado) calc(var(--base) + 4px); width: 100%; max-width: 480px; align-self: center; }
+.molduras { display: flex; justify-content: center; gap: 12px; }
+.molduras button { display: grid; justify-items: center; gap: 5px; font-size: 14px; font-weight: 700; }
+.molduras canvas { height: 72px; border-radius: 8px; outline: 3px solid transparent; outline-offset: 2px; transition: outline-color 0.15s; }
+.molduras [aria-checked='true'] canvas { outline-color: var(--sol); }
+.molduras [aria-checked='true'] { color: var(--sol); }
+.foto-ferramentas { display: flex; justify-content: center; gap: 8px; }
+.foto-ferramentas button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; border-radius: 15px; background: rgb(255 255 255 / 0.13); font-weight: 700; font-size: 16px; }
+.foto-ferramentas button:active { background: rgb(255 255 255 / 0.26); }
+.foto-escolher, .foto-acoes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
+.foto-escolher .botao { padding-inline: 10px; font-size: 16px; }
+.aviso.foto-aviso { bottom: calc(318px + var(--base)); }
+
+.foto-campo { display: grid; gap: 6px; margin-top: 18px; font-weight: 700; }
+.foto-campo input { height: 54px; padding: 0 16px; border: 0; border-radius: 16px; background: #fff; font-size: 18px; font-weight: 600; }
+.sugestao.escolhido { background: var(--tinta); color: #fff; }
+.foto-segurar { display: block; width: min(100%, 300px); margin: 0 auto; border-radius: 14px; -webkit-touch-callout: default; user-select: auto; }
+
+/* deitado ou no computador: foto de um lado, controles do outro */
+@media (orientation: landscape) and (min-width: 620px) {
+  .foto { display: grid; grid-template: auto 1fr / 1fr min(400px, 44%); }
+  .foto-topo { grid-column: 2; padding-left: 0; }
+  .foto-meio { grid-row: 1 / 3; grid-column: 1; padding: calc(var(--topo) + 4px) 14px calc(var(--base) + 4px); }
+  .foto-pe { grid-column: 2; align-self: center; padding-left: 0; gap: 18px; }
+  .aviso.foto-aviso { left: calc((100% - min(400px, 44%)) / 2); bottom: 32px; }
+}
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
+  .molduras canvas { height: 150px; border-radius: 12px; }
+  .foto-pe { padding-right: calc(var(--lado) + 14px); }
+}
+@media (max-height: 460px) {
+  .molduras canvas { height: 56px; }
+  .foto-pe { gap: 9px; padding-bottom: 8px; align-self: end; }
+  .foto-pe .botao { min-height: 48px; font-size: 15px; }
+  .foto-topo { padding-bottom: 2px; }
+}

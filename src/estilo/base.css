@@ -1,0 +1,138 @@
+/* Base do visual: letras, cores e peças que se repetem em todas as telas. */
+@font-face {
+  font-family: 'Unbounded';
+  src: url('../../node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Figtree';
+  src: url('../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+:root {
+  /* o app tem um visual só (praia), igual no modo claro e no escuro do celular */
+  color-scheme: light;
+  --sol: #ffc914;
+  --sol-claro: #ffe27a;
+  --sol-escuro: #d98a00;
+  --mar: #0a5bd3;
+  --mar-claro: #4c97ff;
+  --mar-escuro: #063e9a;
+  --tinta: #06263f;
+  --areia: #f3d79b;
+  --areia-clara: #fff1cf;
+  --areia-escura: #dcb468;
+  --coral: #ea3c26;
+  --coral-escuro: #ab2413;
+  --noite: #03111f;
+  --letra-forte: 'Unbounded', 'Arial Black', system-ui, sans-serif;
+  --letra: 'Figtree', system-ui, sans-serif;
+  /* espaço das bordas, já contando o recorte da câmera e a barra de gestos */
+  --topo: max(14px, env(safe-area-inset-top, 0px));
+  --base: max(16px, env(safe-area-inset-bottom, 0px));
+  --lado: max(18px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html, body, #raiz { height: 100%; margin: 0; }
+body {
+  background: var(--sol);
+  color: var(--tinta);
+  font: 500 17px/1.45 var(--letra);
+  overflow: hidden;
+  overscroll-behavior: none; /* puxar a tela para baixo não pode recarregar no meio do jogo */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { font-family: var(--letra-forte); font-weight: 800; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; border: 0; background: none; padding: 0; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--mar); outline-offset: 3px; }
+
+.tela { position: fixed; inset: 0; overflow: hidden; animation: chegar 0.28s ease-out; }
+@keyframes chegar { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------- Botões: parecem peças que dá para apertar ---------- */
+.botao {
+  --cor: var(--mar);
+  --lateral: var(--mar-escuro);
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 58px; padding: 10px 22px;
+  border-radius: 20px;
+  background: var(--cor); color: #fff;
+  font: 800 17px/1.15 var(--letra-forte); letter-spacing: -0.02em; text-align: center;
+  box-shadow: 0 5px 0 var(--lateral);
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.botao:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--lateral); }
+.botao.sol { --cor: var(--sol); --lateral: var(--sol-escuro); color: var(--tinta); }
+.botao.coral { --cor: var(--coral); --lateral: var(--coral-escuro); color: #fff; }
+.botao.tinta { --cor: var(--tinta); --lateral: #010d17; }
+.botao.claro { --cor: #fff; --lateral: rgb(6 38 63 / 0.22); color: var(--tinta); }
+/* depois das cores, para o desligado sempre valer */
+.botao:disabled { --cor: #d9c08a; --lateral: #bfa365; color: #54431f; }
+.botao.largo { width: 100%; }
+.botao.grande { min-height: 68px; font-size: 20px; border-radius: 24px; }
+.botao.menor { min-height: 48px; font-size: 14px; padding: 8px 16px; border-radius: 16px; }
+
+.redondo {
+  flex: none; display: grid; place-items: center;
+  width: 46px; height: 46px; border-radius: 50%;
+  background: rgb(6 38 63 / 0.1);
+}
+.redondo:active { background: rgb(6 38 63 / 0.22); }
+.texto-botao {
+  min-height: 46px; padding: 8px 14px; border-radius: 14px;
+  font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px;
+}
+
+/* ---------- Texto que encolhe para caber ---------- */
+.ajustado { display: block; width: 100%; white-space: nowrap; overflow: visible; }
+.ajustado > span { display: inline-block; }
+
+/* ---------- Painel que sobe de baixo ---------- */
+.painel {
+  border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; max-height: 90%;
+  background: none; color: var(--tinta); overflow: visible;
+}
+.painel::backdrop { background: rgb(3 17 31 / 0.62); animation: aparecer 0.2s; }
+.painel[open] { animation: subir 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.08); }
+@keyframes subir { from { transform: translateY(100%); } }
+@keyframes aparecer { from { opacity: 0; } }
+.painel-dentro {
+  display: flex; flex-direction: column; max-height: 90dvh;
+  background: var(--areia-clara); border-radius: 28px 28px 0 0;
+}
+.painel-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 14px 10px 22px; }
+.painel-topo h2 { font-size: 22px; }
+.painel-corpo { overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 22px; }
+.painel-corpo:last-child { padding-bottom: calc(22px + var(--base)); }
+.painel-rodape { display: grid; gap: 14px; padding: 14px 22px calc(12px + var(--base)); border-top: 2px solid rgb(6 38 63 / 0.1); }
+@media (min-width: 720px) {
+  .painel { margin: auto; }
+  .painel-dentro { border-radius: 28px; }
+  .painel[open] { animation-name: aparecer; }
+}
+
+/* ---------- Aviso rápido ---------- */
+.aviso {
+  position: fixed; z-index: 50; left: 50%; bottom: calc(96px + var(--base)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 36px);
+  padding: 12px 20px; border-radius: 16px; background: var(--tinta); color: #fff; font-weight: 600; text-align: center;
+  animation: aviso 2.6s both; pointer-events: none;
+}
+@keyframes aviso { 0% { opacity: 0; translate: 0 14px; } 8%, 86% { opacity: 1; translate: 0; } 100% { opacity: 0; } }
+
+.confete { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .aviso { animation: none !important; }
+}

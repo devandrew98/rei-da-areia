@@ -1,0 +1,17 @@
+/* Painel da turma */
+.turma-quadra { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.turma-quadra > div { display: grid; gap: 7px; padding: 9px; border-radius: 20px; }
+.turma-quadra .sol { background: var(--sol); }
+.turma-quadra .mar { background: var(--mar); }
+.pessoa { min-height: 48px; padding: 6px 12px; border-radius: 13px; background: #fff; font-weight: 800; font-size: 17px; line-height: 1.15; overflow-wrap: anywhere; }
+.pessoa.escolhida { background: var(--tinta); color: #fff; }
+.turma-fila { display: flex; flex-wrap: wrap; gap: 10px; }
+.turma-fila li { display: flex; gap: 6px; padding: 7px; border-radius: 19px; background: rgb(6 38 63 / 0.12); }
+.turma-novo { margin-top: 18px; }
+.acoes-da-pessoa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.acoes-da-pessoa > button { display: grid; justify-items: center; gap: 4px; min-height: 64px; align-content: center; border-radius: 16px; background: var(--mar); color: #fff; font-weight: 700; font-size: 15px; }
+.acoes-da-pessoa > button:active { background: var(--mar-escuro); }
+.acoes-da-pessoa > button:disabled { background: #d9c08a; color: #54431f; }
+.acoes-da-pessoa p, .acoes-da-pessoa form { grid-column: 1 / -1; }
+.acoes-da-pessoa form { display: flex; gap: 10px; }
+.acoes-da-pessoa input { flex: 1; height: 52px; padding: 0 16px; border-radius: 16px; border: 0; background: #fff; font-size: 18px; font-weight: 700; }

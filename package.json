@@ -1,0 +1,28 @@
+{
+  "name": "rei-da-areia",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Placar, sorteio de duplas e campeões do futevôlei",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "6.0.0",
+    "@fontsource-variable/unbounded": "6.0.0",
+    "@vladmandic/face-api": "1.7.15",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "@types/node": "^24.0.0"
+  }
+}

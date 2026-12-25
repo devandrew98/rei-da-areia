@@ -1,0 +1,75 @@
+/* Cerimônia final */
+.final { background: var(--areia); }
+.podio, .podio > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.podio-raios { fill: #fff6cf; opacity: 0.12; animation: girar-raios 40s linear infinite; transition: opacity 0.8s; }
+.podio-raios.acesos { opacity: 0.5; animation-duration: 22s; }
+@keyframes girar-raios { to { transform: rotate(360deg); } }
+.podio-degrau { animation: erguer 0.7s cubic-bezier(0.2, 1.25, 0.4, 1); }
+@keyframes erguer { from { transform: translateY(330px); } }
+.podio-pulo { animation: pulinho 0.62s ease-in-out infinite alternate; }
+@keyframes pulinho { to { transform: translateY(-9px); } }
+.podio-coroa { animation: despencar 0.72s cubic-bezier(0.4, 1.5, 0.55, 1) backwards; }
+@keyframes despencar { from { transform: translateY(-560px); } }
+.podio-trofeu { animation: despencar 0.9s 0.35s cubic-bezier(0.35, 1.3, 0.5, 1) backwards; }
+
+.podio-legendas {
+  position: absolute; left: var(--meio, 50%); top: calc(var(--h) + 204 * var(--u)); width: calc(356 * var(--u)); transform: translateX(-50%);
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
+}
+.podio-legendas > div { opacity: 0; transform: translateY(12px); transition: opacity 0.4s 0.35s, transform 0.4s 0.35s; }
+.podio-legendas > .visivel { opacity: 1; transform: none; }
+.podio-legendas b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 15px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.podio-legendas span { font-size: 15px; font-weight: 600; }
+.podio-legendas > div:nth-child(2) span { font-weight: 800; font-size: 16px; }
+
+.final-topo { position: relative; z-index: 42; display: flex; padding: var(--topo) var(--lado) 0; }
+.final-topo .redondo { background: rgb(255 255 255 / 0.55); }
+.final-pular { min-height: 46px; padding: 0 18px; border-radius: 23px; background: rgb(255 255 255 / 0.55); font-weight: 700; }
+.final-titulo { position: absolute; z-index: 3; inset: calc(var(--topo) + 34px) var(--lado) auto; text-align: center; max-width: 860px; margin-inline: auto; }
+.final-titulo h1 { font-size: clamp(46px, 14.5vw, 104px); font-weight: 900; line-height: 0.98; letter-spacing: -0.055em; animation: estourar 0.5s cubic-bezier(0.15, 1.25, 0.35, 1); }
+.final-titulo p { font-size: 20px; font-weight: 700; margin-top: 10px; }
+.final-titulo .final-suspense { font-size: clamp(36px, 11vw, 78px); animation: tremer 0.12s linear infinite; }
+@keyframes tremer { 0% { transform: translate(1px, -1px); } 50% { transform: translate(-1.500px, 1px); } 100% { transform: translate(1px, 1.500px); } }
+.final-campeoes p { font: 800 20px/1 var(--letra-forte); margin: 0 0 8px; }
+.final-campeoes h1 { font-size: clamp(42px, 13.6vw, 104px); }
+.final-campeoes h1.muitos { font-size: clamp(30px, 8.6vw, 64px); }
+
+/* enquanto o tambor rufa, a praia escurece */
+.final::after { content: ''; position: absolute; inset: 0; background: var(--noite); opacity: 0; pointer-events: none; transition: opacity 0.6s; z-index: 2; }
+.final.ato-3::after { opacity: 0.72; }
+.final.ato-3 .final-titulo { color: #fff; }
+
+.final-pe { position: absolute; z-index: 41; inset: auto var(--lado) calc(var(--base) + 4px); display: grid; gap: 13px; justify-items: center; max-width: 460px; margin-inline: auto; animation: brotar-botoes 0.5s 1.6s backwards; }
+.final-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+
+.destaques { display: grid; gap: 8px; margin-bottom: 14px; }
+.destaques li { padding: 12px 16px; border-radius: 18px; background: var(--mar); color: #fff; font-weight: 600; }
+.destaques span { display: block; font-size: 15px; }
+.destaques b { font: 800 18px/1.25 var(--letra-forte); letter-spacing: -0.03em; }
+
+@media (max-height: 700px) {
+  .final-titulo { inset-block-start: calc(var(--topo) + 8px); }
+  .final-titulo h1 { font-size: clamp(34px, 11vw, 84px); }
+  .final-titulo .final-suspense { font-size: 32px; }
+  .final-campeoes p { font-size: 16px; }
+}
+/* computador: nomes e botões à esquerda, pódio grande à direita (as medidas combinam com espacoLivre, em Final.tsx) */
+@media (min-width: 900px) and (min-height: 521px) and (orientation: landscape) {
+  /* os nomes ficam no céu: em cima do mar azul não daria para ler */
+  .final-titulo { inset: 10% auto auto 5%; width: 35%; margin: 0; text-align: left; }
+  .final-titulo h1, .final-campeoes h1 { font-size: clamp(40px, min(5.8vw, 11.2vh), 104px); }
+  .final-campeoes h1.muitos { font-size: clamp(30px, 3.6vw, 60px); }
+  .final-titulo .final-suspense { font-size: clamp(38px, 5vw, 84px); }
+  .final-pe { inset: auto auto 13% 5%; width: 35%; margin: 0; }
+  .podio-legendas b, .podio-legendas > div:nth-child(2) span { font-size: 19px; }
+  .podio-legendas span { font-size: 17px; }
+}
+/* deitado: nomes à esquerda, pódio no meio, botões à direita */
+@media (max-height: 520px) and (min-width: 620px) {
+  .final-titulo { inset: 66px auto auto var(--lado); width: 31%; text-align: left; margin: 0; }
+  .final-titulo h1, .final-campeoes h1 { font-size: 34px; }
+  .final-campeoes { padding: 14px 16px; border-radius: 22px; background: var(--sol); }
+  .final-pe { left: auto; right: var(--lado); width: 30%; margin: 0; }
+  .final-pe .botao { font-size: 14px; }
+  .final-botoes { grid-template-columns: 1fr; }
+}

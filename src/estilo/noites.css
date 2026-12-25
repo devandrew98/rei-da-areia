@@ -1,0 +1,11 @@
+/* Noites anteriores */
+.noites { display: grid; gap: 12px; max-width: 640px; }
+.noites li { display: flex; align-items: center; background: #fff; border-radius: 22px; padding-right: 8px; }
+.noite { flex: 1; display: grid; gap: 3px; padding: 15px 8px 15px 18px; text-align: left; border-radius: 22px; }
+.noite small { font-size: 15px; font-weight: 600; }
+.noite b { font: 800 20px/1.2 var(--letra-forte); letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.noite span { font-weight: 600; }
+.noites .redondo { background: none; }
+.noite small::first-letter { text-transform: uppercase; }
+.noite small { display: block; }
+.noite .noite-turma { font-size: 15px; font-weight: 500; }

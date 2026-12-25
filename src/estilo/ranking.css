@@ -1,0 +1,22 @@
+/* Ranking e lista de jogos */
+.tabela { display: grid; gap: 8px; }
+.tabela li { position: relative; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; min-height: 64px; padding: 9px 16px 9px 12px; border-radius: 18px; background: #fff; overflow: hidden; isolation: isolate; }
+.tabela li > i { position: absolute; z-index: -1; inset: 0 auto 0 0; background: #cfe1ff; transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tabela .lider > i { background: var(--sol); }
+.tabela .posicao { font: 900 19px/1 var(--letra-forte); text-align: center; display: grid; place-items: center; }
+.tabela .quem b { display: block; font-size: 18px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.tabela .quem small { font-size: 14px; font-weight: 600; }
+.tabela .vitorias { text-align: right; font-size: 14px; font-weight: 600; line-height: 1.15; }
+.tabela .vitorias b { display: block; font: 900 25px/1 var(--letra-forte); }
+
+.painel-titulo { font-size: 17px; margin: 24px 0 12px; }
+.painel-corpo > .painel-titulo:first-child { margin-top: 6px; }
+.painel-texto { font-size: 18px; margin-bottom: 20px; }
+.painel-escolhas { display: grid; gap: 14px; justify-items: center; }
+
+.lista-de-jogos { display: grid; }
+.lista-de-jogos li { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: baseline; padding: 11px 0; border-top: 2px solid rgb(6 38 63 / 0.1); }
+.lista-de-jogos li:first-child { border: 0; }
+.lista-de-jogos span { font: 800 15px/1 var(--letra-forte); }
+.lista-de-jogos p { font-size: 16px; line-height: 1.35; }
+.lista-de-jogos em { font-style: normal; font-weight: 700; color: var(--coral-escuro); }
