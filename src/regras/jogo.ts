@@ -9,6 +9,7 @@ export const CONFIG_PADRAO: Config = {
   contarDerrotas: false,
   turma: '',
   fimDaQuadra: '',
+  foto: true,
 }
 
 /** Pontos do desempate ("vai a 3"). */

@@ -139,6 +139,9 @@ export function Cadastro({ aoVoltar, aoSortear, aoMontar }: Props) {
                 <input id="fim-da-quadra" type="time" value={config.fimDaQuadra} onChange={(e) => mudarConfig({ fimDaQuadra: e.target.value })} />
                 <small>O placar avisa quando estiver acabando.</small>
               </label>
+              <div style={{ marginTop: 12 }}>
+                <Chave ligado={config.foto !== false} aoMudar={(foto) => mudarConfig({ foto })} titulo="Foto dos campeões no final" detalhe="Com coroa e troféu, pronta para postar." />
+              </div>
             </section>
           </div>
         </div>

@@ -85,20 +85,20 @@ export function Final({ sessao, comCerimonia, aoFazerFoto, aoFechar, aoReabrir, 
     async function cerimonia() {
       som.apito(0.35, 0.35, 0.9)
       void narrar('Fim de jogo!')
-      await segundos(2.4)
+      await segundos(1.6)
       for (const [i, texto] of [[2, 'Terceiro lugar'], [1, 'Segundo lugar']] as const) {
         if (!vivo) return
         if (!degraus[i]) continue
         setAto(i === 2 ? 1 : 2)
         som.impacto(i === 2 ? 'fora' : 'mar')
         vibrar(60)
-        await Promise.race([Promise.all([narrar(`${texto}: ${nomesDoDegrau(i)}!`, 1.2), segundos(2)]), segundos(3.6)])
+        await Promise.race([Promise.all([narrar(`${texto}: ${nomesDoDegrau(i)}!`, 1.25), segundos(1.4)]), segundos(2.9)])
       }
       if (!vivo) return
       setAto(3)
-      som.tambor(2.9)
+      som.tambor(2)
       void narrar('E quem reinou na areia foi...')
-      await segundos(2.9)
+      await segundos(2)
       if (!vivo) return
       vivo = false
       coroar()
@@ -119,6 +119,7 @@ export function Final({ sessao, comCerimonia, aoFazerFoto, aoFechar, aoReabrir, 
   const daParaDesempatar = topo.length > 1 && noSaldo.length < topo.flatMap((l) => l.ids).length
   const sequencia = maiorSequencia(sessao)
   const dupla = sessao.config.modo === 'rodizio' ? duplaDaNoite(sessao) : null
+  const comFoto = sessao.config.foto !== false
 
   const mandar = async () => {
     if ((await compartilharTexto(textoDoRanking(sessao))) === 'copiado') setCopiado(true)
@@ -176,14 +177,25 @@ export function Final({ sessao, comCerimonia, aoFazerFoto, aoFechar, aoReabrir, 
               {desempatado ? 'Dividir o título entre os empatados' : 'Deu empate: decidir no saldo de pontos'}
             </button>
           )}
-          <button type="button" className="botao coral grande largo" onClick={aoFazerFoto}>
-            <Icone nome="camera" /> Fazer a foto
-          </button>
+          {/* Desligou a foto nas regras? Ela fica como opção pequena, e o destaque vai para mandar o resultado. */}
+          {comFoto ? (
+            <button type="button" className="botao coral grande largo" onClick={aoFazerFoto}><Icone nome="camera" /> Fazer a foto</button>
+          ) : (
+            <button type="button" className="botao coral grande largo" onClick={mandar}><Icone nome={copiado ? 'certo' : 'enviar'} /> {copiado ? 'Copiado!' : 'Mandar resultado'}</button>
+          )}
           <div className="final-botoes">
             <button type="button" className="botao claro menor" onClick={() => setRanking(true)}><Icone nome="trofeu" tamanho={20} /> Ranking</button>
-            <button type="button" className="botao claro menor" onClick={mandar}><Icone nome={copiado ? 'certo' : 'enviar'} tamanho={20} /> {copiado ? 'Copiado!' : 'Mandar'}</button>
+            {comFoto ? (
+              <button type="button" className="botao claro menor" onClick={mandar}><Icone nome={copiado ? 'certo' : 'enviar'} tamanho={20} /> {copiado ? 'Copiado!' : 'Mandar'}</button>
+            ) : (
+              <button type="button" className="botao claro menor" onClick={aoFazerFoto}><Icone nome="camera" tamanho={20} /> Foto</button>
+            )}
           </div>
         </footer>
+      )}
+      {/* Está com pressa? Não precisa ver a cerimônia toda para chegar na foto. */}
+      {ato < 4 && comFoto && (
+        <button type="button" className="botao claro final-direto" onClick={aoFazerFoto}><Icone nome="camera" /> Ir direto para a foto</button>
       )}
 
       {ranking && (

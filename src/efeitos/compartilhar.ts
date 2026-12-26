@@ -8,7 +8,8 @@ import type { Sessao } from '../regras/tipos.ts'
 type SalvarDaPagina = (arquivo: { filename: string; data: Blob }) => Promise<unknown>
 const salvarDaPagina = () => (window as unknown as { salvarArquivo?: SalvarDaPagina }).salvarArquivo
 
-export type Desfecho = 'compartilhado' | 'copiado' | 'salvo' | 'cancelado' | 'falhou'
+/** "expirou": o celular só abre o menu logo depois de um toque; é só tocar de novo. */
+export type Desfecho = 'compartilhado' | 'copiado' | 'salvo' | 'cancelado' | 'expirou' | 'falhou'
 
 const desistiu = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 
@@ -57,7 +58,8 @@ export async function compartilharImagem(imagem: Blob, arquivo: string): Promise
     await navigator.share({ files: [new File([imagem], arquivo, { type: imagem.type })] })
     return 'compartilhado'
   } catch (e) {
-    return desistiu(e) ? 'cancelado' : 'falhou'
+    if (desistiu(e)) return 'cancelado'
+    return e instanceof DOMException && e.name === 'NotAllowedError' ? 'expirou' : 'falhou'
   }
 }
 

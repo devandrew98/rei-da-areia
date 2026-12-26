@@ -16,7 +16,8 @@ Para ficar como aplicativo no celular: no Android, menu do Chrome e "Adicionar �
 - **Vai a 3**: empatou faltando um ponto (9 a 9), zera e quem fizer 3 primeiro ganha. Dá para desligar.
 - **Pontos à escolha**: 7, 10, 12, 15, 20 ou qualquer outro. O padrão é 10.
 - **Turma**: chegou gente, alguém foi embora, trocar de lugar, sortear de novo, tudo no meio da noite e sem perder as vitórias.
-- **Final**: pódio animado e foto dos campeões com coroa na cabeça, troféu e três molduras, em tamanho de Story e de Feed.
+- **Final**: pódio animado e foto dos campeões com coroa na cabeça, troféu e três molduras, em tamanho de Story e de Feed. A foto é opcional: dá para desligar antes de começar.
+- **Só a foto**: na tela inicial, "Foto dos campeões" abre direto a câmera ou a galeria, sem ter marcado nenhum jogo.
 - **Sem internet**: depois de abrir uma vez, funciona sem sinal. Fechou sem querer? Volta de onde parou.
 
 A foto é editada dentro do próprio aparelho e não é enviada para lugar nenhum.
@@ -31,9 +32,10 @@ npm run dev
 | Comando | Para que serve |
 | --- | --- |
 | `npm run dev` | abre o app para mexer no código |
-| `npm test` | testa as regras do jogo |
+| `npm test` | testa as regras do jogo, os textos da foto e o detector de rostos |
 | `npm run build` | gera a versão final na pasta `dist` |
 | `npm run preview` | abre a versão final no computador |
+| `npm run detector` | recompila as contas do detector (só precisa se mexer em `detector/contas.ts`) |
 
 ## Publicar mudança
 
@@ -50,10 +52,16 @@ Todo envio para a `main` é testado, compilado e publicado sozinho no GitHub Pag
 | `src/desenhos` | jogadores, praia, coroa, troféu e pódio, tudo em SVG |
 | `src/efeitos` | sons, locutor, confete, máquina do sorteio e compartilhar |
 | `src/foto` | molduras, detector de rostos e montagem da foto |
+| `detector` | as contas pesadas do detector, em AssemblyScript; o resultado compilado fica em `src/foto/contas.gerado.ts` |
+| `public/modelos` | a rede treinada que reconhece rostos (270 KB) |
 | `src/estilo` | aparência |
 
 Para trocar o nome do app: `src/marca.ts`, `index.html` e `public/manifest.webmanifest`.
 
+## Como a foto fica rápida
+
+O detector de rostos tem 13 KB e roda separado da tela (num worker), então os botões e os dedos nunca travam. A prévia usa uma cópia menor da foto e guarda pronto tudo o que não mudou; a imagem em tamanho cheio só é montada para salvar ou postar.
+
 ## Créditos
 
-Detecção de rostos: [@vladmandic/face-api](https://github.com/vladmandic/face-api) (MIT). Letras: Unbounded e Figtree (SIL Open Font License).
+A rede que acha os rostos veio do projeto [face-api](https://github.com/vladmandic/face-api) (MIT, licença em `public/modelos/LICENCA.txt`). Letras: Unbounded e Figtree (SIL Open Font License).

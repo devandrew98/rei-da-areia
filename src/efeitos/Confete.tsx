@@ -1,8 +1,10 @@
-// Chuva de confete em canvas. "jorros" são estouros que saem de baixo; "chuva" cai de cima sem parar.
+// Chuva de confete em canvas. "jorros" são estouros que saem de baixo; "chuva" cai de cima por um tempo.
 import { useEffect, useRef } from 'react'
 import { COR } from '../marca.ts'
 
 const CORES = [COR.sol, COR.mar, COR.coral, COR.branco, COR.solClaro, COR.marClaro]
+/** Quanto dura a chuva, em segundos: depois o celular descansa. */
+const TEMPO_DA_CHUVA = 14
 
 interface Papel {
   x: number
@@ -24,7 +26,8 @@ export function Confete({ jorros = 2, chuva = false, atraso = 0 }: { jorros?: nu
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const canvas = tela.current!
     const c = canvas.getContext('2d')!
-    const densidade = Math.min(devicePixelRatio, 2)
+    // Papel voando não precisa de nitidez: com menos pixels, o celular fica livre para o resto.
+    const densidade = Math.min(devicePixelRatio, 1.5)
     let L = 0
     let A = 0
     const medir = () => {
@@ -67,8 +70,9 @@ export function Confete({ jorros = 2, chuva = false, atraso = 0 }: { jorros?: nu
         feitos++
         estourar()
       }
-      if (chuva && s > proximaGota && papeis.length < 170) {
-        proximaGota = s + 0.05
+      const chovendo = chuva && s < TEMPO_DA_CHUVA
+      if (chovendo && s > proximaGota && papeis.length < 130) {
+        proximaGota = s + 0.06
         papeis.push(criar(Math.random() * L, -14, (Math.random() - 0.5) * 60, 60 + Math.random() * 90))
       }
       c.setTransform(densidade, 0, 0, densidade, 0, 0)
@@ -86,19 +90,18 @@ export function Confete({ jorros = 2, chuva = false, atraso = 0 }: { jorros?: nu
           papeis.splice(i, 1)
           continue
         }
-        c.save()
-        c.translate(p.x, p.y)
-        c.rotate(p.giro)
-        c.scale(1, Math.cos(p.tomba)) // tombando no ar
+        const cos = Math.cos(p.giro) * densidade
+        const sen = Math.sin(p.giro) * densidade
+        const tombo = Math.cos(p.tomba) // tombando no ar
+        c.setTransform(cos, sen, -sen * tombo, cos * tombo, p.x * densidade, p.y * densidade)
         c.fillStyle = p.cor
         if (p.redondo) {
           c.beginPath()
           c.arc(0, 0, p.tamanho / 2, 0, 6.3)
           c.fill()
         } else c.fillRect(-p.tamanho / 2, -p.tamanho / 3.2, p.tamanho, p.tamanho / 1.6)
-        c.restore()
       }
-      if (!chuva && feitos >= jorros && !papeis.length) cancelAnimationFrame(quadro)
+      if (!chovendo && feitos >= jorros && !papeis.length) cancelAnimationFrame(quadro)
     }
     quadro = requestAnimationFrame(laco)
     return () => {

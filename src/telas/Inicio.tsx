@@ -1,4 +1,5 @@
 // Tela inicial: o cartaz de praia e os botões para começar ou continuar.
+import { Icone } from '../componentes/Icone.tsx'
 import { CenaPraia } from '../desenhos/CenaPraia.tsx'
 import { coroaSvg, svgParaUrl } from '../desenhos/ouro.ts'
 import { useCorDaBarra } from '../efeitos/celular.ts'
@@ -10,13 +11,14 @@ import '../estilo/inicio.css'
 interface Props {
   aoComecar: () => void
   aoContinuar: () => void
+  aoFazerFoto: () => void
   aoVerNoites: () => void
 }
 
 /** No computador o título é grande e desce mais: o horizonte acompanha, para nada ficar em cima do mar. */
 const telaLarga = () => matchMedia('(min-height: 561px) and (orientation: landscape)').matches
 
-export function Inicio({ aoComecar, aoContinuar, aoVerNoites }: Props) {
+export function Inicio({ aoComecar, aoContinuar, aoFazerFoto, aoVerNoites }: Props) {
   const { sessao, noites } = usarDados()
   useCorDaBarra('#ffc914')
   return (
@@ -33,6 +35,9 @@ export function Inicio({ aoComecar, aoContinuar, aoVerNoites }: Props) {
         {sessao && <Continuar sessao={sessao} aoContinuar={aoContinuar} />}
         <button type="button" className="botao coral grande largo" onClick={aoComecar}>
           {sessao ? 'Começar outro' : 'Começar futevôlei'}
+        </button>
+        <button type="button" className="botao claro largo" onClick={aoFazerFoto}>
+          <Icone nome="camera" /> Foto dos campeões
         </button>
         {noites.length > 0 && (
           <button type="button" className="texto-botao" onClick={aoVerNoites}>

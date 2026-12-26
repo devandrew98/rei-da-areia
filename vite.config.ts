@@ -30,12 +30,8 @@ function appSemInternet(): Plugin {
     generateBundle(_opcoes, pacote) {
       const gerados = Object.keys(pacote)
       const publicos = listar('public').map((c) => relative('public', c).replaceAll('\\', '/'))
-      // A detecção de rosto é pesada (só serve na foto final): fica para depois, sem atrasar a instalação.
-      const pesados = (nome: string) => nome.includes('face-api') || nome.startsWith('modelos/')
-      // A capa só aparece na prévia do link, não precisa ocupar espaço no celular.
-      const arquivos = [...gerados, ...publicos].filter((n) => !n.endsWith('.map') && n !== 'capa.jpg')
-      const essenciais = ['./', ...arquivos.filter((n) => !pesados(n))]
-      const depois = arquivos.filter(pesados)
+      // A capa só aparece na prévia do link e a licença é só para ler: não precisam ocupar espaço no celular.
+      const arquivos = ['./', ...[...gerados, ...publicos].filter((n) => !/\.(map|txt)$/.test(n) && n !== 'capa.jpg')]
 
       const resumo = createHash('sha256')
       for (const item of Object.values(pacote)) {
@@ -50,10 +46,9 @@ function appSemInternet(): Plugin {
         fileName: 'sw.js',
         source: readFileSync('src/sw.modelo.js', 'utf8')
           .replace('__VERSAO__', versao)
-          .replace("'__ARQUIVOS__'", JSON.stringify(essenciais))
-          .replace("'__DEPOIS__'", JSON.stringify(depois)),
+          .replace("'__ARQUIVOS__'", JSON.stringify(arquivos)),
       })
-      this.info(`app sem internet: versão ${versao}, ${essenciais.length} arquivos + ${depois.length} depois (${saida})`)
+      this.info(`app sem internet: versão ${versao}, ${arquivos.length} arquivos (${saida})`)
     },
   }
 }
@@ -62,5 +57,5 @@ export default defineConfig({
   // Caminhos relativos: funciona em qualquer endereço (GitHub Pages, Vercel, pasta local...)
   base: './',
   plugins: [react(), appSemInternet()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
+  build: { target: 'es2022' },
 })

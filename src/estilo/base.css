@@ -70,6 +70,7 @@ button:disabled { cursor: default; }
   box-shadow: 0 5px 0 var(--lateral);
   transition: transform 0.08s, box-shadow 0.08s;
 }
+.botao > svg { flex: none; }
 .botao:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--lateral); }
 .botao.sol { --cor: var(--sol); --lateral: var(--sol-escuro); color: var(--tinta); }
 .botao.coral { --cor: var(--coral); --lateral: var(--coral-escuro); color: #fff; }

@@ -5,18 +5,9 @@ import './estilo/base.css'
 
 createRoot(document.getElementById('raiz')!).render(<App />)
 
+// Guarda o app no celular, para abrir sem internet.
 // Só no site publicado (no computador de quem programa, o cache atrapalharia).
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void guardarNoAparelho()
-
-/** Guarda o app no celular, para abrir sem internet. */
-async function guardarNoAparelho() {
-  try {
-    await navigator.serviceWorker.register('./sw.js')
-    const registro = await navigator.serviceWorker.ready
-    // Uns segundos depois de abrir, guarda também o detector de rostos (menos para quem economiza dados).
-    const economiza = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
-    if (!economiza) setTimeout(() => registro.active?.postMessage('guardar-o-resto'), 6000)
-  } catch {
+if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  navigator.serviceWorker.register('./sw.js').catch(() => {
     /* dentro de outro site não é permitido: o app funciona normalmente com internet */
-  }
-}
+  })

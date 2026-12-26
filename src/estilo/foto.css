@@ -16,11 +16,14 @@
 .palco.mexe { cursor: grab; }
 .palco.mexe:active { cursor: grabbing; }
 
-/* linha de luz procurando os rostos */
-.varredura { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: rgb(3 17 31 / 0.35); display: grid; place-items: center; }
-.varredura i { position: absolute; left: 0; right: 0; height: 26%; background: linear-gradient(transparent, rgb(92 225 255 / 0.55)); border-bottom: 3px solid #b9f3ff; animation: varrer 1.15s ease-in-out infinite alternate; }
-.varredura p { position: relative; padding: 12px 18px; border-radius: 16px; background: var(--noite); font-weight: 700; }
-@keyframes varrer { from { top: -26%; } to { top: 100%; } }
+/* linha de luz procurando os rostos: passa por cima sem atrapalhar os dedos, e só aparece se demorar um pouco */
+.varredura { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; display: grid; place-items: end center; padding-bottom: 14px; }
+.varredura i { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: linear-gradient(transparent 74%, rgb(92 225 255 / 0.5)); border-bottom: 3px solid #b9f3ff; animation: varrer 0.95s ease-in-out infinite alternate; will-change: transform; }
+.varredura p { position: relative; padding: 11px 17px; border-radius: 16px; background: var(--noite); font-weight: 700; }
+.varredura.abrindo { place-items: center; padding: 0; background: rgb(3 17 31 / 0.35); }
+.varredura.procurando { animation: surgir 0.2s 0.25s backwards; }
+@keyframes varrer { from { transform: translateY(-100%); } to { transform: none; } }
+@keyframes surgir { from { opacity: 0; } }
 
 .alcas { position: absolute; pointer-events: none; border: 2px dashed #fff; border-radius: 12px; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7)); }
 .alcas button { position: absolute; width: 44px; height: 44px; margin: -22px; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
@@ -39,13 +42,17 @@
 .molduras [aria-checked='true'] canvas { outline-color: var(--sol); }
 .molduras [aria-checked='true'] { color: var(--sol); }
 .foto-ferramentas { display: flex; justify-content: center; gap: 8px; }
-.foto-ferramentas button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; border-radius: 15px; background: rgb(255 255 255 / 0.13); font-weight: 700; font-size: 16px; }
+.foto-ferramentas button { display: inline-flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 13px; border-radius: 15px; background: rgb(255 255 255 / 0.13); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.foto-ferramentas button:disabled { opacity: 0.45; }
+.foto-ferramentas svg { flex: none; }
 .foto-ferramentas button:active { background: rgb(255 255 255 / 0.26); }
 .foto-escolher, .foto-acoes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
 .foto-escolher .botao { padding-inline: 10px; font-size: 16px; }
-.aviso.foto-aviso { bottom: calc(318px + var(--base)); }
+/* o aviso toma o lugar da barra do alto por um instante, para não tampar nem os rostos nem o letreiro */
+.aviso.foto-aviso { inset: calc(var(--topo) - 4px) calc(var(--lado) - 4px) auto; width: auto; max-width: none; min-height: 54px; padding-block: 8px; transform: none; display: grid; place-content: center; }
 
 .foto-campo { display: grid; gap: 6px; margin-top: 18px; font-weight: 700; }
+.foto-campo.primeiro { margin: 0 0 20px; }
 .foto-campo input { height: 54px; padding: 0 16px; border: 0; border-radius: 16px; background: #fff; font-size: 18px; font-weight: 600; }
 .sugestao.escolhido { background: var(--tinta); color: #fff; }
 .foto-segurar { display: block; width: min(100%, 300px); margin: 0 auto; border-radius: 14px; -webkit-touch-callout: default; user-select: auto; }
@@ -56,7 +63,7 @@
   .foto-topo { grid-column: 2; padding-left: 0; }
   .foto-meio { grid-row: 1 / 3; grid-column: 1; padding: calc(var(--topo) + 4px) 14px calc(var(--base) + 4px); }
   .foto-pe { grid-column: 2; align-self: center; padding-left: 0; gap: 18px; }
-  .aviso.foto-aviso { left: calc((100% - min(400px, 44%)) / 2); bottom: 32px; }
+  .aviso.foto-aviso { left: auto; width: calc(min(400px, 44vw) - var(--lado) + 8px); }
 }
 @media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
   .molduras canvas { height: 150px; border-radius: 12px; }
@@ -67,4 +74,10 @@
   .foto-pe { gap: 9px; padding-bottom: 8px; align-self: end; }
   .foto-pe .botao { min-height: 48px; font-size: 15px; }
   .foto-topo { padding-bottom: 2px; }
+}
+/* pouco espaço para os lados: letras um pouco menores, e na barra de ferramentas ficam só os nomes */
+@media (max-width: 340px), (max-width: 700px) and (orientation: landscape) {
+  .foto-ferramentas button { padding: 0 11px; }
+  .foto-ferramentas svg { display: none; }
+  .foto-pe .botao { padding-inline: 8px; gap: 7px; font-size: 15px; }
 }

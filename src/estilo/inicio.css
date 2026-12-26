@@ -33,3 +33,10 @@
   .inicio-titulo p { font-size: 15px; }
   .inicio-acoes { left: auto; right: var(--lado); width: 46%; }
 }
+/* celular bem pequeno: o nome do botão cabe numa linha e o cartão não cobre o subtítulo */
+@media (max-width: 340px) {
+  .inicio-acoes .botao.claro { font-size: 15px; padding-inline: 12px; }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .inicio-titulo p { display: none; }
+}

@@ -34,6 +34,8 @@ export interface Config {
   turma: string
   /** Hora em que a quadra acaba, "HH:MM", ou vazio */
   fimDaQuadra: string
+  /** Chamar para a foto dos campeões quando finalizar (noites antigas não têm: vale como ligado) */
+  foto?: boolean
 }
 
 export interface Partida {

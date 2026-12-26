@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Painel } from './componentes/Painel.tsx'
 import { RECENTE, apagarNoite, comecarNoite, desfazer, guardarNoite, jogar, largarNoite, lerDados, usarDados } from './estado/dados.ts'
 import * as som from './efeitos/som.ts'
+import { legendaAvulsa, legendaDaNoite } from './foto/legenda.ts'
 import { ativos, criarSessao, novoId, sortearDeNovo } from './regras/jogo.ts'
 import { Cadastro } from './telas/Cadastro.tsx'
 import { Final } from './telas/Final.tsx'
@@ -13,7 +14,8 @@ import { Montar } from './telas/Montar.tsx'
 import { Noites } from './telas/Noites.tsx'
 import { Sorteio } from './telas/Sorteio.tsx'
 
-type Tela = 'inicio' | 'cadastro' | 'sorteio' | 'montar' | 'jogo' | 'resorteio' | 'final' | 'foto' | 'noites'
+/** "foto" é a da noite que acabou; "fotoAvulsa" abre direto da tela inicial, sem ter marcado jogo. */
+type Tela = 'inicio' | 'cadastro' | 'sorteio' | 'montar' | 'jogo' | 'resorteio' | 'final' | 'foto' | 'fotoAvulsa' | 'noites'
 
 export function App() {
   const { sessao, passos, noites, rascunho, mexidoEm } = usarDados()
@@ -86,7 +88,8 @@ export function App() {
         }}
       />
     )
-  if (tela === 'foto' && vista) return <Foto sessao={vista} aoVoltar={() => setTela('final')} />
+  if (tela === 'foto' && vista) return <Foto inicio={legendaDaNoite(vista)} aoVoltar={() => setTela('final')} />
+  if (tela === 'fotoAvulsa') return <Foto inicio={legendaAvulsa(rascunho.config.turma)} aoVoltar={() => setTela('inicio')} />
   if (tela === 'noites') return <Noites aoVoltar={() => setTela('inicio')} aoAbrir={(id) => { setAntiga(id); setTela('final') }} />
 
   return (
@@ -94,6 +97,7 @@ export function App() {
       <Inicio
         aoComecar={() => (sessao ? setConfirmarOutro(true) : setTela('cadastro'))}
         aoContinuar={() => setTela(sessao?.etapa === 'fim' ? 'final' : 'jogo')}
+        aoFazerFoto={() => setTela('fotoAvulsa')}
         aoVerNoites={() => setTela('noites')}
       />
       {confirmarOutro && (

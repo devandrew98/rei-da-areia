@@ -2,10 +2,8 @@
 // Os nomes em maiúsculas abaixo são preenchidos pelo vite.config.ts na hora do build.
 const CACHE = 'rei-da-areia-__VERSAO__'
 const ARQUIVOS = '__ARQUIVOS__'
-// Detector de rostos da foto dos campeões: é grande, então vem depois, com o app já aberto.
-const DEPOIS = '__DEPOIS__'
 
-// Instalação: baixa e guarda tudo que o app precisa para abrir.
+// Instalação: baixa e guarda o app inteiro (menos de 1 MB), inclusive o que acha os rostos na foto.
 self.addEventListener('install', (evento) => {
   evento.waitUntil(
     caches
@@ -25,21 +23,6 @@ self.addEventListener('activate', (evento) => {
         Promise.all(nomes.filter((n) => n.startsWith('rei-da-areia-') && n !== CACHE).map((n) => caches.delete(n))),
       )
       .then(() => self.clients.claim()),
-  )
-})
-
-// O app avisa quando está tranquilo; aí baixamos o resto, para a foto também funcionar sem sinal.
-self.addEventListener('message', (evento) => {
-  if (evento.data !== 'guardar-o-resto') return
-  evento.waitUntil(
-    caches
-      .open(CACHE)
-      .then(async (cache) => {
-        for (const url of DEPOIS) if (!(await cache.match(url))) await cache.add(url)
-      })
-      .catch(() => {
-        /* caiu a internet no meio: tenta de novo na próxima vez que abrir */
-      }),
   )
 })
 
