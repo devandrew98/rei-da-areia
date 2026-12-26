@@ -13,15 +13,19 @@ import { Jogo } from './telas/Jogo.tsx'
 import { Montar } from './telas/Montar.tsx'
 import { Noites } from './telas/Noites.tsx'
 import { Sorteio } from './telas/Sorteio.tsx'
+import { Voz } from './telas/Voz.tsx'
 
 /** "foto" é a da noite que acabou; "fotoAvulsa" abre direto da tela inicial, sem ter marcado jogo. */
-type Tela = 'inicio' | 'cadastro' | 'sorteio' | 'montar' | 'jogo' | 'resorteio' | 'final' | 'foto' | 'fotoAvulsa' | 'noites'
+type Tela = 'inicio' | 'cadastro' | 'sorteio' | 'montar' | 'jogo' | 'resorteio' | 'final' | 'foto' | 'fotoAvulsa' | 'noites' | 'voz'
 
 export function App() {
   const { sessao, passos, noites, rascunho, mexidoEm } = usarDados()
   // Abriu o app de novo com um jogo rolando há pouco tempo? Volta direto para o placar.
   const [tela, setTela] = useState<Tela>(() => (sessao && Date.now() - mexidoEm < RECENTE ? (sessao.etapa === 'fim' ? 'final' : 'jogo') : 'inicio'))
   const [confirmarOutro, setConfirmarOutro] = useState(false)
+  /** A tela da voz abre da inicial e do cadastro, e volta para onde estava */
+  const [depoisDaVoz, setDepoisDaVoz] = useState<Tela>('inicio')
+  const abrirVoz = (volta: Tela) => { setDepoisDaVoz(volta); setTela('voz') }
   /** A cerimônia só roda na hora em que finaliza; reabrindo o app, mostra direto o resultado. */
   const [festa, setFesta] = useState(false)
   /** Noite do histórico que está aberta (null = a de hoje) */
@@ -46,7 +50,7 @@ export function App() {
   }
 
   if (tela === 'cadastro')
-    return <Cadastro aoVoltar={() => setTela('inicio')} aoSortear={() => setTela('sorteio')} aoMontar={() => setTela('montar')} />
+    return <Cadastro aoVoltar={() => setTela('inicio')} aoSortear={() => setTela('sorteio')} aoMontar={() => setTela('montar')} aoAbrirVoz={() => abrirVoz('cadastro')} />
   if (tela === 'sorteio') return <Sorteio nomes={rascunho.nomes} aoVoltar={() => setTela('cadastro')} aoComecar={comecar} />
   if (tela === 'montar') return <Montar nomes={rascunho.nomes} aoVoltar={() => setTela('cadastro')} aoComecar={comecar} />
   if (tela === 'resorteio' && sessao)
@@ -90,6 +94,7 @@ export function App() {
     )
   if (tela === 'foto' && vista) return <Foto inicio={legendaDaNoite(vista)} aoVoltar={() => setTela('final')} />
   if (tela === 'fotoAvulsa') return <Foto inicio={legendaAvulsa(rascunho.config.turma)} aoVoltar={() => setTela('inicio')} />
+  if (tela === 'voz') return <Voz aoVoltar={() => setTela(depoisDaVoz)} />
   if (tela === 'noites') return <Noites aoVoltar={() => setTela('inicio')} aoAbrir={(id) => { setAntiga(id); setTela('final') }} />
 
   return (
@@ -99,6 +104,7 @@ export function App() {
         aoContinuar={() => setTela(sessao?.etapa === 'fim' ? 'final' : 'jogo')}
         aoFazerFoto={() => setTela('fotoAvulsa')}
         aoVerNoites={() => setTela('noites')}
+        aoAbrirVoz={() => abrirVoz('inicio')}
       />
       {confirmarOutro && (
         <Painel titulo="Começar outro?" aoFechar={() => setConfirmarOutro(false)}>

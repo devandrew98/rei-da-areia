@@ -1,6 +1,7 @@
 // Compartilhar e salvar: usa o menu do próprio celular (Instagram, WhatsApp...) quando existe.
 import { NOME_DO_APP } from '../marca.ts'
 import { nomesDe } from '../componentes/TextoDaDupla.ts'
+import { ehApple } from './celular.ts'
 import { campeoes, ranking } from '../regras/ranking.ts'
 import type { Sessao } from '../regras/tipos.ts'
 
@@ -44,27 +45,24 @@ export async function compartilharTexto(texto: string): Promise<Desfecho> {
   }
 }
 
-/** Este navegador consegue mandar imagem direto para outro app? */
-export function podeCompartilharImagem(): boolean {
+/** Este navegador consegue mandar arquivo direto para outro app? (foto ou texto) */
+export function podeCompartilhar(tipo: 'image/jpeg' | 'text/plain'): boolean {
   try {
-    return !!navigator.canShare?.({ files: [new File([''], 'foto.jpg', { type: 'image/jpeg' })] })
+    return !!navigator.canShare?.({ files: [new File([''], tipo === 'text/plain' ? 'voz.txt' : 'foto.jpg', { type: tipo })] })
   } catch {
     return false
   }
 }
 
-export async function compartilharImagem(imagem: Blob, arquivo: string): Promise<Desfecho> {
+export async function compartilharArquivo(dados: Blob, arquivo: string): Promise<Desfecho> {
   try {
-    await navigator.share({ files: [new File([imagem], arquivo, { type: imagem.type })] })
+    await navigator.share({ files: [new File([dados], arquivo, { type: dados.type })] })
     return 'compartilhado'
   } catch (e) {
     if (desistiu(e)) return 'cancelado'
     return e instanceof DOMException && e.name === 'NotAllowedError' ? 'expirou' : 'falhou'
   }
 }
-
-/** iPhone e iPad: "baixar" manda para a pasta Arquivos; pelo menu dá para "Salvar Imagem" direto nas Fotos. */
-export const ehApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 export async function salvarImagem(imagem: Blob, arquivo: string): Promise<Desfecho> {
   const daPagina = salvarDaPagina()
@@ -76,10 +74,16 @@ export async function salvarImagem(imagem: Blob, arquivo: string): Promise<Desfe
       return 'cancelado'
     }
   }
-  if (ehApple() && podeCompartilharImagem()) return compartilharImagem(imagem, arquivo)
+  // iPhone e iPad: "baixar" manda para a pasta Arquivos; pelo menu dá para "Salvar Imagem" direto nas Fotos.
+  if (ehApple() && podeCompartilhar('image/jpeg')) return compartilharArquivo(imagem, arquivo)
+  return baixar(imagem, arquivo)
+}
+
+/** Salva pelo jeito comum do navegador, na pasta de downloads. */
+export function baixar(dados: Blob, arquivo: string): Desfecho {
   // Dentro de outro site, ou no navegador do Instagram e do Facebook, o download não funciona.
   if (window.self !== window.top || /Instagram|FBAN|FBAV/.test(navigator.userAgent)) return 'falhou'
-  const url = URL.createObjectURL(imagem)
+  const url = URL.createObjectURL(dados)
   const link = document.createElement('a')
   link.href = url
   link.download = arquivo

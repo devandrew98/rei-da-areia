@@ -11,6 +11,7 @@ import { desfazer, jogar, usarDados } from '../estado/dados.ts'
 import { PainelFinalizar } from '../paineis/Finalizar.tsx'
 import { PainelRanking } from '../paineis/Ranking.tsx'
 import { PainelTurma } from '../paineis/Turma.tsx'
+import { falas } from '../regras/falas.ts'
 import { PONTOS_DESEMPATE, metaValendo, placarValendo, pontoDoJogo, pontuar, preverProximos } from '../regras/jogo.ts'
 import type { Lado, Sessao } from '../regras/tipos.ts'
 import { ParOuImpar } from './ParOuImpar.tsx'
@@ -55,7 +56,7 @@ export function Jogo({ aoSair, aoSortearDeNovo, aoFinalizar }: Props) {
       setVaiA3(true)
       som.vaiA3()
       vibrar([80, 60, 80, 60, 200])
-      void narrar(`${antes.config.pontos - 1} a ${antes.config.pontos - 1}! Vai a três!`)
+      void narrar(falas.vaiA3(antes.config.pontos))
       return
     }
     som.ponto(lado, placarValendo(depois.partida)[lado])

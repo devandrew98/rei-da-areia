@@ -2,7 +2,7 @@
 import { procurarCoroas } from './procurar.ts'
 import { Rede, type Pesos } from './rede.ts'
 
-export type Pedido = { modelos: string } | { id: number; dados: Uint8ClampedArray; l: number; a: number; quantos: number }
+export type Pedido = { modelos: string } | { id: number; dados: Uint8ClampedArray; l: number; a: number; quantos: number; todos: boolean }
 
 let rede: Promise<Rede> | null = null
 let modelos = ''
@@ -34,7 +34,7 @@ addEventListener('message', async ({ data }: MessageEvent<Pedido>) => {
   try {
     const r = await prepararRede()
     r.abrir(data)
-    postMessage({ id: data.id, coroas: procurarCoroas(r, data.l, data.a, data.quantos) })
+    postMessage({ id: data.id, gente: procurarCoroas(r, data.l, data.a, data.quantos, data.todos) })
   } catch (e) {
     postMessage({ id: data.id, erro: String(e) })
   }

@@ -9,6 +9,7 @@ import { vibrar } from '../efeitos/celular.ts'
 import { narrar } from '../efeitos/narrador.ts'
 import * as som from '../efeitos/som.ts'
 import { jogar } from '../estado/dados.ts'
+import { falas } from '../regras/falas.ts'
 import { preverProximos, proximoJogo } from '../regras/jogo.ts'
 import type { Resultado, Sessao } from '../regras/tipos.ts'
 
@@ -32,7 +33,7 @@ export function Vitoria({ sessao, aoDesfazer, aoFinalizar, aoVerRanking }: Props
     som.apito(0.16, 0.7)
     const t = setTimeout(som.vitoria, 520)
     vibrar([60, 50, 60, 50, 260])
-    void narrar(`Vitória de ${nomes[0]} e ${nomes[1]}!${r.seguidas > 1 ? ` ${r.seguidas} seguidas!` : ''}`)
+    void narrar(falas.vitoria(nomes, r.seguidas))
     return () => clearTimeout(t)
     // Só uma vez por jogo terminado.
     // eslint-disable-next-line react-hooks/exhaustive-deps

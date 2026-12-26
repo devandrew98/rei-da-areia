@@ -13,12 +13,13 @@ interface Props {
   aoContinuar: () => void
   aoFazerFoto: () => void
   aoVerNoites: () => void
+  aoAbrirVoz: () => void
 }
 
 /** No computador o título é grande e desce mais: o horizonte acompanha, para nada ficar em cima do mar. */
 const telaLarga = () => matchMedia('(min-height: 561px) and (orientation: landscape)').matches
 
-export function Inicio({ aoComecar, aoContinuar, aoFazerFoto, aoVerNoites }: Props) {
+export function Inicio({ aoComecar, aoContinuar, aoFazerFoto, aoVerNoites, aoAbrirVoz }: Props) {
   const { sessao, noites } = usarDados()
   useCorDaBarra('#ffc914')
   return (
@@ -27,7 +28,7 @@ export function Inicio({ aoComecar, aoContinuar, aoFazerFoto, aoVerNoites }: Pro
       <header className="inicio-titulo">
         <img src={svgParaUrl(coroaSvg)} alt="" />
         <h1>
-          <span>Rei da</span> <span>Areia</span>
+          <span>Rei da</span> <span>Arena</span>
         </h1>
         <p>Sorteio, placar e campeões do futevôlei</p>
       </header>
@@ -39,11 +40,10 @@ export function Inicio({ aoComecar, aoContinuar, aoFazerFoto, aoVerNoites }: Pro
         <button type="button" className="botao claro largo" onClick={aoFazerFoto}>
           <Icone nome="camera" /> Foto dos campeões
         </button>
-        {noites.length > 0 && (
-          <button type="button" className="texto-botao" onClick={aoVerNoites}>
-            Noites anteriores
-          </button>
-        )}
+        <div className="inicio-extras">
+          <button type="button" className="texto-botao" onClick={aoAbrirVoz}>Voz do locutor</button>
+          {noites.length > 0 && <button type="button" className="texto-botao" onClick={aoVerNoites}>Noites anteriores</button>}
+        </div>
       </div>
     </main>
   )

@@ -1,26 +1,11 @@
 // Todos os sons são criados na hora pelo próprio celular (Web Audio): não tem arquivo para baixar.
 import { lerDados } from '../estado/dados.ts'
+import { audioParado, motorDeSom, type Motor } from './audio.ts'
 
-let ctx: AudioContext | null = null
-let mestre: GainNode
-let chiado: AudioBuffer
-
-/** Prepara o áudio. O navegador só libera depois do primeiro toque na tela. */
-function preparar(): AudioContext | null {
-  if (!lerDados().ajustes.sons || typeof AudioContext === 'undefined') return null
-  if (!ctx) {
-    ctx = new AudioContext()
-    mestre = ctx.createGain()
-    mestre.gain.value = 0.55
-    // O compressor segura o volume quando vários sons tocam juntos.
-    mestre.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
-    chiado = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
-    const canal = chiado.getChannelData(0)
-    for (let i = 0; i < canal.length; i++) canal[i] = Math.random() * 2 - 1
-  }
-  if (ctx.state === 'suspended') void ctx.resume()
-  return ctx
-}
+/** O motor de som, já acordado. Só vale dentro das funções criadas com "som", mais abaixo. */
+let m: Motor
+/** Por onde passam os sons da cena atual. Trocar de faixa cala de uma vez tudo o que ainda ia tocar. */
+let faixa: GainNode | null = null
 
 interface Nota {
   quando?: number
@@ -34,7 +19,7 @@ interface Nota {
 }
 
 function nota(freq: number, { quando = 0, dura = 0.2, volume = 0.3, tipo = 'sine', ate, abafa }: Nota = {}) {
-  const c = ctx!
+  const c = m.ctx
   const t = c.currentTime + quando
   const osc = c.createOscillator()
   const ganho = c.createGain()
@@ -51,16 +36,16 @@ function nota(freq: number, { quando = 0, dura = 0.2, volume = 0.3, tipo = 'sine
     filtro.frequency.value = abafa
     saida = osc.connect(filtro)
   }
-  saida.connect(ganho).connect(mestre)
+  saida.connect(ganho).connect(faixa!)
   osc.start(t)
   osc.stop(t + dura + 0.05)
 }
 
 function sopro(quando: number, dura: number, volume: number, de: number, ate: number, tipo: BiquadFilterType = 'bandpass') {
-  const c = ctx!
+  const c = m.ctx
   const t = c.currentTime + quando
   const fonte = c.createBufferSource()
-  fonte.buffer = chiado
+  fonte.buffer = m.chiado
   fonte.loop = true
   const filtro = c.createBiquadFilter()
   filtro.type = tipo
@@ -71,7 +56,7 @@ function sopro(quando: number, dura: number, volume: number, de: number, ate: nu
   ganho.gain.setValueAtTime(0.0001, t)
   ganho.gain.exponentialRampToValueAtTime(volume, t + dura * 0.25)
   ganho.gain.exponentialRampToValueAtTime(0.0001, t + dura)
-  fonte.connect(filtro).connect(ganho).connect(mestre)
+  fonte.connect(filtro).connect(ganho).connect(faixa!)
   fonte.start(t, Math.random())
   fonte.stop(t + dura + 0.05)
 }
@@ -80,8 +65,21 @@ function sopro(quando: number, dura: number, volume: number, de: number, ate: nu
 const som =
   <A extends unknown[]>(tocar: (...args: A) => void) =>
   (...args: A) => {
-    if (preparar()) tocar(...args)
+    const pronto = lerDados().ajustes.sons ? motorDeSom() : null
+    if (!pronto || audioParado()) return
+    m = pronto
+    if (faixa?.context !== m.ctx) {
+      faixa = m.ctx.createGain()
+      faixa.connect(m.efeitos)
+    }
+    tocar(...args)
   }
+
+/** Cala os efeitos que estão tocando e os que já estavam marcados: a pessoa pulou a animação ou saiu da tela. */
+export function cortarSons() {
+  faixa?.gain.setTargetAtTime(0, faixa.context.currentTime, 0.03)
+  faixa = null
+}
 
 /** Tique do sorteio, quando um nome passa pela mira */
 export const tique = som((agudo: number) => nota(1250 + agudo * 500, { dura: 0.035, volume: 0.1, tipo: 'square' }))
@@ -106,7 +104,7 @@ export const apito = som((...sopros: number[]) => {
   let quando = 0
   for (const dura of sopros) {
     // A bolinha dentro do apito faz o som tremer.
-    const c = ctx!
+    const c = m.ctx
     const t = c.currentTime + quando
     const tremor = c.createOscillator()
     const forca = c.createGain()
@@ -126,7 +124,7 @@ export const apito = som((...sopros: number[]) => {
       osc.start(t)
       osc.stop(t + dura)
     }
-    ganho.connect(mestre)
+    ganho.connect(m.efeitos)
     tremor.start(t)
     tremor.stop(t + dura)
     quando += dura + 0.09
@@ -137,6 +135,15 @@ export const apito = som((...sopros: number[]) => {
 export const girar = som(() => {
   sopro(0, 1.4, 0.16, 300, 2600)
   nota(90, { dura: 1.3, volume: 0.2, tipo: 'sawtooth', ate: 260, abafa: 500 })
+})
+
+/** Suspense do sorteio: coração batendo cada vez mais rápido, até o nome sair */
+export const coracao = som((segundos: number) => {
+  for (let t = 0.15; t < segundos - 0.2; ) {
+    const quanto = t / segundos
+    for (const [atraso, forca] of [[0, 1], [0.15, 0.6]]) nota(170, { quando: t + atraso, dura: 0.17, volume: (0.26 + quanto * 0.34) * forca, tipo: 'triangle', ate: 64 })
+    t += 0.8 - quanto * 0.42
+  }
 })
 
 /** Nome revelado: pancada grave e um brilho */
@@ -185,6 +192,19 @@ export const fanfarra = som(() => {
       nota(f * m, { quando, dura: dura + 0.1, volume: v, tipo: 'sawtooth', abafa: 1900 })
   nota(65, { quando: 1.38, dura: 1.2, volume: 0.7, ate: 40 })
   sopro(1.38, 1.2, 0.25, 6000, 3000, 'highpass')
+})
+
+/** Medalha batendo no peito */
+export const medalha = som(() => {
+  nota(1175, { dura: 0.35, volume: 0.16, tipo: 'triangle' })
+  nota(1760, { quando: 0.05, dura: 0.5, volume: 0.1 })
+  nota(2350, { quando: 0.16, dura: 0.3, volume: 0.05 })
+})
+
+/** Lanterna: o "uéééé" de quem ficou por último */
+export const lanterna = som(() => {
+  ;[311, 294, 277].forEach((f, i) => nota(f, { quando: i * 0.19, dura: 0.2, volume: 0.2, tipo: 'sawtooth', abafa: 900 }))
+  nota(262, { quando: 0.57, dura: 0.7, volume: 0.24, tipo: 'sawtooth', abafa: 900, ate: 208 })
 })
 
 /** Coroa caindo na cabeça */

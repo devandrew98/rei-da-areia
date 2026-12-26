@@ -1,6 +1,9 @@
 // Recursos do aparelho: vibrar, manter a tela acesa, botão voltar do Android e cor da barra de cima.
 import { useEffect, useRef } from 'react'
 
+/** iPhone e iPad (que às vezes se apresenta como Mac). */
+export const ehApple = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
 export function vibrar(padrao: number | number[]) {
   try {
     navigator.vibrate?.(padrao)

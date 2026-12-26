@@ -1,6 +1,6 @@
 // Nome e cores do app num lugar só. Quer trocar o nome? Mude aqui (e no index.html e no manifest).
 
-export const NOME_DO_APP = 'Rei da Areia'
+export const NOME_DO_APP = 'Rei da Arena'
 
 /** As cores usadas nos desenhos e na foto. As mesmas estão no CSS (estilo/base.css). */
 export const COR = {

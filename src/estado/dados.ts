@@ -18,6 +18,13 @@ export interface Passo {
   oque: string
 }
 
+export interface Ajustes {
+  sons: boolean
+  narrador: boolean
+  /** Voz do locutor. null = o app escolhe: a gravada, se tiver */
+  voz: 'gravada' | 'celular' | null
+}
+
 export interface Dados {
   sessao: Sessao | null
   passos: Passo[]
@@ -27,7 +34,7 @@ export interface Dados {
   rascunho: { nomes: string[]; config: Config }
   /** Nomes que já jogaram, para sugerir */
   conhecidos: string[]
-  ajustes: { sons: boolean; narrador: boolean }
+  ajustes: Ajustes
   mexidoEm: number
 }
 
@@ -37,7 +44,7 @@ const VAZIO: Dados = {
   noites: [],
   rascunho: { nomes: [], config: CONFIG_PADRAO },
   conhecidos: [],
-  ajustes: { sons: true, narrador: true },
+  ajustes: { sons: true, narrador: true, voz: null },
   mexidoEm: 0,
 }
 
@@ -143,4 +150,4 @@ export const guardarRascunho = (rascunho: Dados['rascunho']) => mudar({ rascunho
 
 export const esquecerNome = (nome: string) => mudar({ conhecidos: dados.conhecidos.filter((n) => n !== nome) })
 
-export const ajustar = (ajuste: Partial<Dados['ajustes']>) => mudar({ ajustes: { ...dados.ajustes, ...ajuste } })
+export const ajustar = (ajuste: Partial<Ajustes>) => mudar({ ajustes: { ...dados.ajustes, ...ajuste } })

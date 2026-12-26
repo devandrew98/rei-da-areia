@@ -1,20 +1,27 @@
-// Editor da foto dos campeões: põe a foto, as coroas caem na cabeça de cada um,
-// e dá para arrastar, aumentar, girar, trocar a moldura e o texto. Depois é salvar ou postar.
+// Editor da foto dos campeões: põe a foto, as coroas caem na cabeça de cada um (e, com a turma toda, também as
+// medalhas e a lanterna). Dá para arrastar, trocar, aumentar, girar, mudar a moldura e o texto. Depois é salvar ou postar.
 // Regra da casa: nada aqui faz a pessoa esperar. O que é pesado roda separado, e os botões ficam sempre livres.
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent, type PointerEvent, type WheelEvent } from 'react'
 import { Icone } from '../componentes/Icone.tsx'
 import { Painel } from '../componentes/Painel.tsx'
+import { svgParaUrl } from '../desenhos/ouro.ts'
 import { cenaDosCampeoes } from '../desenhos/podio.ts'
-import { useCorDaBarra, useTelaAcesa, useVoltar, vibrar } from '../efeitos/celular.ts'
-import { compartilharImagem, ehApple, podeCompartilharImagem, salvarImagem } from '../efeitos/compartilhar.ts'
+import { DESENHO_DO_PREMIO } from '../desenhos/premios.ts'
+import { ehApple, useCorDaBarra, useTelaAcesa, useVoltar, vibrar } from '../efeitos/celular.ts'
+import { compartilharArquivo, podeCompartilhar, salvarImagem } from '../efeitos/compartilhar.ts'
 import * as som from '../efeitos/som.ts'
 import {
-  ALTURA, CHAO, ENQUADRE_PADRAO, L, TEMPO_DA_QUEDA, daFotoParaTela, daTelaParaFoto, desenharArte, encaixe, enquadrarRostos, gerarImagem,
+  ALTURA, CHAO, ENQUADRE_PADRAO, L, TEMPO_DA_QUEDA, caixaDoPremio, daFotoParaTela, daTelaParaFoto, desenharArte, encaixe, enquadrarRostos, gerarImagem,
   nadaGuardado, noLetreiro, prenderEnquadre, prepararArte, quadroDaFoto, type Arte, type Enquadre, type Formato, type Foto as FotoPronta, type Moldura,
 } from '../foto/arte.ts'
 import { abrirDesenho, abrirFoto, prepararAbertura } from '../foto/carregar.ts'
 import { partesDaData, textosDaLegenda, titulosPara, type Legenda } from '../foto/legenda.ts'
-import { acharCoroas, coroasNoMeio, prepararDetector, type CoroaNaFoto, type LugarDaCoroa } from '../foto/rostos.ts'
+import {
+  PREMIOS, distribuir, ehFotoDaTurma, inverterPremios, juntarGente, lugarDoPremio, principais, reguaDoPremio, rostoPerto, soltarPremio, trocarTipo,
+  type Premio, type PremioNaFoto,
+} from '../foto/premios.ts'
+import type { Cabeca, LugarDaCoroa } from '../foto/procurar.ts'
+import { acharGente, coroasNoMeio, prepararDetector } from '../foto/rostos.ts'
 import '../estilo/foto.css'
 
 const MOLDURAS: { id: Moldura; nome: string }[] = [
@@ -23,16 +30,22 @@ const MOLDURAS: { id: Moldura; nome: string }[] = [
   { id: 'arena', nome: 'Arena' },
 ]
 
-/** A foto na moldura, com os rostos dos campeões que já foram achados. */
+/** A foto na moldura, e os rostos que o enquadre automático precisa mostrar: os de quem ganhou prêmio. */
 interface Base {
   foto: FotoPronta
   rostos: LugarDaCoroa[]
 }
 
+const NOME_DO_PREMIO: Record<Premio, string> = { coroa: 'Coroa', prata: 'Prata', bronze: 'Bronze', lanterna: 'Lanterna' }
+const IMAGEM_DO_PREMIO = Object.fromEntries(PREMIOS.map((p) => [p, svgParaUrl(DESENHO_DO_PREMIO[p])])) as Record<Premio, string>
+const SOM_DO_PREMIO: Record<Premio, () => void> = { coroa: som.coroa, prata: som.medalha, bronze: som.medalha, lanterna: som.lanterna }
+
 /** Tempo máximo (ms) procurando rostos. Passou disso, as coroas entram para pôr com o dedo. */
 const PRAZO = 8000
 /** Quanto dura o deslize da foto até os campeões, em ms. */
 const TEMPO_DO_DESLIZE = 420
+/** Quanto dura o voo de um prêmio que trocou de pessoa, em ms. */
+const TEMPO_DO_VOO = 280
 
 const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 /** Espera a tela ser desenhada, para uma conta pesada não atrasar o que a pessoa está vendo. */
@@ -46,13 +59,23 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
   const [moldura, setMoldura] = useState<Moldura>('praia')
   const [real, setReal] = useState<Base | null>(null)
   const [desenhos, setDesenhos] = useState<Record<string, Base>>({})
-  const [coroas, setCoroas] = useState<CoroaNaFoto[]>([])
+  const [premios, setPremios] = useState<PremioNaFoto[]>([])
+  /** Todo mundo que o detector achou na foto. A ordem não muda: os prêmios guardam a posição do dono nesta lista */
+  const [gente, setGente] = useState<Cabeca[]>([])
+  /** Pódio completo (a turma toda) ou só as coroas dos campeões */
+  const [podio, setPodio] = useState(false)
+  /** Escolhendo qual prêmio vai entrar */
+  const [somando, setSomando] = useState(false)
+  /** Rosto em que o prêmio que está sendo arrastado vai grudar */
+  const [alvo, setAlvo] = useState<number | null>(null)
   /** Enquadres que a pessoa mudou com o dedo; os outros são automáticos */
   const [enquadres, setEnquadres] = useState<Record<string, Enquadre>>({})
   const [escolhida, setEscolhida] = useState<number | null>(null)
   const [ocupado, setOcupado] = useState<'abrindo' | 'procurando' | null>(null)
   const [preparando, setPreparando] = useState<'salvar' | 'compartilhar' | null>(null)
   const [textos, setTextos] = useState(false)
+  /** Título escrito pela pessoa (vazio = está usando um dos prontos) */
+  const [tituloProprio, setTituloProprio] = useState('')
   const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null)
   const [paraSegurar, setParaSegurar] = useState<string | null>(null)
   const [pronto, setPronto] = useState(false)
@@ -63,6 +86,8 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
   const camera = useRef<HTMLInputElement>(null)
   const galeria = useRef<HTMLInputElement>(null)
   const quedas = useRef(new Map<number, number>())
+  /** Prêmios indo de uma pessoa para outra: de onde saíram e quando */
+  const voos = useRef(new Map<number, { de: LugarDaCoroa; inicio: number }>())
 
   useTelaAcesa()
   useVoltar(aoVoltar)
@@ -70,7 +95,7 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
   const avisar = (texto: string) => setAviso({ texto, n: Date.now() })
   const escrever = (parte: Partial<Legenda>) => setLegenda((l) => ({ ...l, ...parte }))
   /** Na foto avulsa, quem diz quantos ganharam é o número de coroas. */
-  const quantos = legenda.campeoes ?? (coroas.length || 2)
+  const quantos = legenda.campeoes ?? (premios.filter((p) => p.tipo === 'coroa').length || 2)
 
   // Deixa tudo pronto: letras, desenhos e o detector de rostos, que roda separado e não pesa aqui.
   useEffect(() => {
@@ -130,12 +155,12 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
         moldura: m,
         foto: base.foto,
         enquadre: !real ? ENQUADRE_PADRAO : (enquadres[chave] ?? enquadrarRostos(base.foto, quadroDaFoto(m, formato), base.rostos)),
-        coroas: real ? coroas : base.rostos.map((r, i) => ({ ...r, id: -1 - i })),
+        premios: real ? premios : base.rostos.map((r, i) => ({ ...r, id: -1 - i, tipo: 'coroa' as const, dono: null })),
         comTrofeu: !!real,
         ...textosDaLegenda(legenda, quantos),
       }
     },
-    [formato, real, desenhos, enquadres, coroas, legenda, quantos],
+    [formato, real, desenhos, enquadres, premios, legenda, quantos],
   )
   const arte = useMemo(() => montar(moldura), [montar, moldura])
   const miniaturas = useMemo(() => MOLDURAS.map((m) => (pronto ? montar(m.id) : null)), [montar, pronto])
@@ -163,8 +188,16 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
         if (t >= 1) deslize.current = null
         else a = { ...a, enquadre: entre(d.de, a.enquadre, 1 - (1 - Math.max(0, t)) ** 3) }
       }
+      if (voos.current.size) {
+        a = { ...a, premios: a.premios.map((p) => {
+          const voo = voos.current.get(p.id)
+          const t = voo ? (agora - voo.inicio) / TEMPO_DO_VOO : 1
+          if (t >= 1) voos.current.delete(p.id)
+          return voo && t < 1 ? { ...p, ...noCaminho(voo.de, p, 1 - (1 - t) ** 3) } : p
+        }) }
+      }
       desenharArte(c, a, c.canvas.width / L, guardados.current, { inicio: quedas.current, agora })
-      if (quedas.current.size || deslize.current) quadro.current = requestAnimationFrame(passo)
+      if (quedas.current.size || deslize.current || voos.current.size) quadro.current = requestAnimationFrame(passo)
     })
   }, [])
   useEffect(() => {
@@ -202,8 +235,8 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
   /** O que está na tela agora, para quem está no meio de uma espera poder consultar */
   const ocupadoAgora = useRef(ocupado)
   ocupadoAgora.current = ocupado
-  /** Outros rostos da foto, para o botão de mais coroa */
-  const sobraram = useRef<LugarDaCoroa[]>([])
+  /** A procura caprichada, que roda por trás depois que as coroas já caíram */
+  const completando = useRef<Promise<Cabeca[]> | null>(null)
   useEffect(() => () => void vez.current++, [])
 
   async function receberFoto(e: ChangeEvent<HTMLInputElement>) {
@@ -224,9 +257,12 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
     }
     if (minha !== vez.current) return
     setEnquadres({})
-    setCoroas([])
+    setPremios([])
+    setGente([])
+    setPodio(false)
+    setSomando(false)
     setEscolhida(null)
-    sobraram.current = []
+    completando.current = null
     setReal({ foto, rostos: [] })
     setOcupado('procurando')
     void coroar(foto, minha)
@@ -235,73 +271,136 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
   /** Procura os campeões com a foto já na tela; a pessoa pode ir mexendo enquanto isso. */
   async function coroar(foto: FotoPronta, minha: number) {
     const procurados = legenda.campeoes ?? 2
-    let achados: LugarDaCoroa[] = []
+    let achados: Cabeca[] = []
     await telaPintada()
     try {
-      achados = await Promise.race([acharCoroas(foto.tamanhos[0], procurados), esperar(PRAZO).then(() => [])])
+      achados = await Promise.race([acharGente(foto.tamanhos[0], procurados), esperar(PRAZO).then(() => [])])
     } catch {
       /* sem internet na primeira vez, celular muito antigo...: as coroas vão para o meio, logo abaixo */
     }
     if (minha !== vez.current) return
-    const donos = achados.slice(0, procurados).sort((a, b) => a.u - b.u)
-    sobraram.current = achados.slice(procurados)
-    if (arteAtual.current) deslize.current = { de: arteAtual.current.enquadre, inicio: performance.now() }
+    const turma = ehFotoDaTurma(achados, legenda.premiacao)
     setOcupado(null)
-    setReal({ foto, rostos: donos })
-    largarCoroas(donos.length ? donos : coroasNoMeio(procurados))
-    if (!donos.length) avisar('Não achei os rostos. Arraste cada coroa até a cabeça.')
-    else if (donos.length < procurados) avisar(legenda.campeoes ? 'Faltou alguém? Toque em "+ Coroa".' : 'Ganhou mais gente? Toque em "+ Coroa".')
-    else if (!legenda.nomes) avisar('Toque no letreiro e escreva os nomes.')
+    setGente(achados)
+    setPodio(turma)
+    if (achados.length) premiar(foto, achados, turma)
+    else largarPremios(coroasNoMeio(procurados).map((l) => ({ ...l, tipo: 'coroa', dono: null })))
+
+    if (!achados.length) avisar('Não achei os rostos. Arraste cada coroa até a cabeça.')
+    else if (turma) avisar('Pódio montado! Errou a ordem? Toque em Inverter ou arraste.')
+    else if (achados.length < procurados) avisar(legenda.campeoes ? 'Faltou alguém? Toque em "+ Prêmio".' : 'Ganhou mais gente? Toque em "+ Prêmio".')
+    else if (!legenda.nomes) avisar('Toque no letreiro e escreva o título e os nomes.')
     else avisar('Coroados! Dá para arrastar e ajustar.')
+
+    // Com as coroas já na tela, procura com calma quem mais está na foto: serve para o pódio e para grudar o prêmio arrastado.
+    if (!achados.length || achados.length >= legenda.pessoas) return
+    completando.current = esperar(TEMPO_DA_QUEDA)
+      .then(() => acharGente(foto.tamanhos[0], legenda.pessoas, true))
+      .then((mais) => juntarGente(achados, mais, foto.width / foto.height))
+      .catch(() => achados)
+    const todos = await completando.current
+    if (minha !== vez.current) return
+    completando.current = null
+    setGente(todos)
+    if (!turma && ehFotoDaTurma(todos, legenda.premiacao)) avisar(`Achei ${principais(todos).length} pessoas! Toque em "Pódio" para pôr as medalhas.`)
   }
 
-  /** Solta coroas do céu, uma depois da outra. */
-  function largarCoroas(lugares: LugarDaCoroa[], juntar = false) {
-    const novas = lugares.map((l) => ({ ...l, id: proximoId++ }))
-    novas.forEach((k, i) => {
+  /** Distribui os prêmios por ordem na foto e ajeita o enquadre para todos aparecerem. */
+  function premiar(foto: FotoPronta, gente: Cabeca[], todos: boolean) {
+    const novos = distribuir(gente, legenda.premiacao, todos).map(({ dono, tipo }) => ({ tipo, dono, ...lugarDoPremio(tipo, gente[dono], foto.width / foto.height) }))
+    enquadrar(foto, novos.map((p) => gente[p.dono]))
+    largarPremios(novos)
+  }
+
+  /** Desliza a foto até mostrar estes rostos. */
+  function enquadrar(foto: FotoPronta, rostos: LugarDaCoroa[]) {
+    if (arteAtual.current) deslize.current = { de: arteAtual.current.enquadre, inicio: performance.now() }
+    setReal({ foto, rostos })
+  }
+
+  /** Solta prêmios do céu, um depois do outro. */
+  function largarPremios(novos: Omit<PremioNaFoto, 'id'>[], juntar = false) {
+    const prontos = novos.map((p) => ({ ...p, id: proximoId++ }))
+    prontos.forEach((p, i) => {
       const espera = 60 + i * 170
-      quedas.current.set(k.id, performance.now() + espera)
+      quedas.current.set(p.id, performance.now() + espera)
       setTimeout(() => {
-        som.coroa()
+        SOM_DO_PREMIO[p.tipo]()
         vibrar(30)
       }, espera + TEMPO_DA_QUEDA * 0.55)
     })
-    setCoroas((antigas) => (juntar ? [...antigas, ...novas] : novas))
-    return novas
+    setPremios((antigos) => (juntar ? [...antigos, ...prontos] : prontos))
+    return prontos
   }
 
-  function maisUmaCoroa() {
+  const proporcao = real ? real.foto.width / real.foto.height : 1
+
+  function maisUm(tipo: Premio) {
     const a = arteAtual.current
-    if (!a) return
+    setSomando(false)
+    if (!a || !real) return
     const q = quadroDaFoto(a.moldura, a.formato)
-    // Tem mais alguém na foto? A coroa já vai para a cabeça certa, e a foto se ajeita para caber todo mundo.
-    const proxima = sobraram.current.shift()
-    if (proxima) {
-      const { x, y } = daFotoParaTela(a, proxima.u, proxima.v)
+    // Tem alguém na foto sem prêmio? Já vai para essa pessoa, e a foto se ajeita para caber todo mundo.
+    const livre = gente.findIndex((_, i) => !premios.some((p) => p.dono === i))
+    if (livre >= 0) {
+      const { x, y } = daFotoParaTela(a, gente[livre].u, gente[livre].v)
       if (Math.abs(x - q.cx) > q.l / 2 || Math.abs(y - q.cy) > q.a / 2) setEnquadres({})
-      deslize.current = { de: a.enquadre, inicio: performance.now() }
-      setReal((r) => r && { ...r, rostos: [...r.rostos, proxima] })
-      largarCoroas([proxima], true)
+      enquadrar(real.foto, [...real.rostos, gente[livre]])
+      largarPremios([{ tipo, dono: livre, ...lugarDoPremio(tipo, gente[livre], proporcao) }], true)
       return
     }
     const { u, v } = daTelaParaFoto(a, q.cx, q.cy - q.a * 0.12)
-    const tamanho = coroas.length ? coroas.reduce((s, k) => s + k.tamanho, 0) / coroas.length : 0.24
-    const [nova] = largarCoroas([{ u, v, tamanho, giro: 0 }], true)
-    setEscolhida(nova.id)
+    const regua = premios.length ? premios.reduce((s, p) => s + reguaDoPremio(p), 0) / premios.length : 0.24
+    const [novo] = largarPremios([trocarTipo({ id: 0, tipo: 'coroa', dono: null, u, v, tamanho: regua, giro: 0 }, tipo, gente, proporcao)], true)
+    setEscolhida(novo.id)
   }
 
-  function tirarCoroa(id: number) {
-    setCoroas((c) => c.filter((k) => k.id !== id))
+  /** Liga e desliga o pódio completo: coroa, prata, bronze e lanterna, da esquerda para a direita. */
+  async function trocarPodio() {
+    if (!real) return
+    const { foto } = real
+    let todos = gente
+    if (!podio && completando.current) {
+      setOcupado('procurando')
+      const minha = vez.current
+      todos = await completando.current
+      if (minha !== vez.current) return
+      setOcupado(null)
+      setGente(todos)
+    }
+    if (!podio && todos.length < 2) return avisar('Só achei uma pessoa. Use "+ Prêmio" e arraste até as outras.')
+    setPodio(!podio)
+    setEnquadres({})
+    if (todos.length) premiar(foto, todos, !podio)
+    avisar(podio ? 'Só as coroas dos campeões.' : 'Pódio montado! Errou a ordem? Toque em Inverter ou arraste.')
+  }
+
+  function inverter() {
+    if (!real) return
+    const virados = inverterPremios(premios, gente, proporcao)
+    if (!virados) return avisar('Assim todos têm o mesmo prêmio. Para mudar, toque num deles.')
+    setEnquadres({})
+    enquadrar(real.foto, virados.flatMap((p) => (p.dono === null ? [] : [gente[p.dono]])))
+    largarPremios(virados)
+  }
+
+  function mudarTipo(id: number, tipo: Premio) {
+    setPremios((todos) => todos.map((p) => (p.id === id ? trocarTipo(p, tipo, gente, proporcao) : p)))
+    SOM_DO_PREMIO[tipo]()
+  }
+
+  function tirarPremio(id: number) {
+    setPremios((todos) => todos.filter((p) => p.id !== id))
     setEscolhida(null)
     som.voltou()
   }
 
   // -------------------------------------------------------------------------
-  // Dedos: um arrasta, dois aumentam e giram. Vale para a coroa escolhida ou para a foto.
+  // Dedos: um arrasta, dois aumentam e giram. Vale para o prêmio escolhido ou para a foto.
   // -------------------------------------------------------------------------
   const dedos = useRef(new Map<number, { x: number; y: number }>())
   const gesto = useRef<{ alvo: number | null; arte: Arte; inicio: { x: number; y: number }[]; andou: boolean } | null>(null)
-  /** O último toque foi um arrasto, ou pegou uma coroa? Então ele não conta como toque no letreiro. */
+  /** O último toque foi um arrasto, ou pegou um prêmio? Então ele não conta como toque no letreiro. */
   const mexeu = useRef(false)
 
   const paraArte = (e: { clientX: number; clientY: number }) => {
@@ -313,17 +412,15 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
     deslize.current = null
     setEnquadres((t) => ({ ...t, [`${a.moldura}-${a.formato}`]: prenderEnquadre(a.foto, quadroDaFoto(a.moldura, a.formato), e) }))
   }
-  const mudarCoroa = (id: number, novo: Partial<CoroaNaFoto>) => setCoroas((c) => c.map((k) => (k.id === id ? { ...k, ...novo } : k)))
+  const mudarPremio = (id: number, novo: Partial<PremioNaFoto>) => setPremios((todos) => todos.map((p) => (p.id === id ? { ...p, ...novo } : p)))
 
-  /** Qual coroa está debaixo do dedo? A mais perto ganha, com folga para dedo grande. */
-  function coroaEm(a: Arte, p: { x: number; y: number }) {
+  /** Qual prêmio está debaixo do dedo? O mais perto ganha, com folga para dedo grande. */
+  function premioEm(a: Arte, p: { x: number; y: number }) {
     let melhor: { id: number; longe: number } | null = null
-    for (const k of a.coroas) {
-      const c = daFotoParaTela(a, k.u, k.v)
-      const tamanho = k.tamanho * c.larguraDaFoto
-      const giro = k.giro + c.giro
-      const longe = Math.hypot(p.x - (c.x + Math.sin(giro) * tamanho * 0.25), p.y - (c.y - Math.cos(giro) * tamanho * 0.25))
-      if (longe < Math.max(70, tamanho * 0.6) && (!melhor || longe < melhor.longe)) melhor = { id: k.id, longe }
+    for (const k of a.premios) {
+      const caixa = caixaDoPremio(a, k)
+      const longe = Math.hypot(p.x - caixa.x, p.y - caixa.y)
+      if (longe < Math.max(70, Math.max(caixa.l, caixa.a) * 0.58) && (!melhor || longe < melhor.longe)) melhor = { id: k.id, longe }
     }
     return melhor?.id ?? null
   }
@@ -339,14 +436,14 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
     if (dedos.current.size >= 2) return
     dedos.current.set(e.pointerId, paraArte(e))
     if (dedos.current.size === 1) {
-      const alvo = coroaEm(arteAtual.current, paraArte(e))
+      const alvo = premioEm(arteAtual.current, paraArte(e))
       if (alvo !== null) {
         mexeu.current = true
         setEscolhida(alvo)
       }
       recomecarGesto(alvo, false)
     } else {
-      // Segundo dedo: continua na coroa que já estava escolhida, ou mexe na foto.
+      // Segundo dedo: continua no prêmio que já estava escolhido, ou mexe na foto.
       mexeu.current = true
       recomecarGesto(gesto.current?.alvo ?? escolhida, true)
     }
@@ -369,11 +466,14 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
     const giro = b0 ? Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x) : 0
 
     if (g.alvo !== null) {
-      const k = g.arte.coroas.find((x) => x.id === g.alvo)
+      const k = g.arte.premios.find((x) => x.id === g.alvo)
       if (!k) return
       const c = daFotoParaTela(g.arte, k.u, k.v)
       const { u, v } = daTelaParaFoto(g.arte, c.x + meio1.x - meio0.x, c.y + meio1.y - meio0.y)
-      mudarCoroa(k.id, { u, v, tamanho: Math.min(1.5, Math.max(0.03, k.tamanho * aumento)), giro: k.giro + giro })
+      const novo = { u, v, tamanho: Math.min(1.5, Math.max(0.02, k.tamanho * aumento)), giro: k.giro + giro }
+      mudarPremio(k.id, novo)
+      const perto = b0 ? null : rostoPerto({ ...k, ...novo }, gente, proporcao)
+      setAlvo(perto === k.dono ? null : perto)
       return
     }
     const q = quadroDaFoto(g.arte.moldura, g.arte.formato)
@@ -392,11 +492,26 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
   function aoSoltar(e: PointerEvent<HTMLDivElement>) {
     const g = gesto.current
     if (!dedos.current.delete(e.pointerId) || !g) return
-    if (dedos.current.size) recomecarGesto(g.alvo, true) // sobrou um dedo: continua arrastando dali
-    else {
-      if (!g.andou && g.alvo === null) setEscolhida(null) // toque fora: solta a coroa
-      gesto.current = null
+    if (dedos.current.size) return recomecarGesto(g.alvo, true) // sobrou um dedo: continua arrastando dali
+    gesto.current = null
+    setAlvo(null)
+    if (g.alvo === null) {
+      if (!g.andou) setEscolhida(null) // toque fora: solta o prêmio
+      return
     }
+    // Soltou em cima de outra pessoa? O prêmio se ajeita nela, e o que ela tinha vai para quem ficou sem.
+    if (!g.andou || g.inicio.length > 1) return
+    const depois = soltarPremio(premios, g.alvo, gente, proporcao)
+    if (depois === premios) return
+    const agora = performance.now()
+    depois.forEach((p, i) => {
+      if (p !== premios[i] && p.dono !== null) voos.current.set(p.id, { de: premios[i], inicio: agora })
+    })
+    setPremios(depois)
+    const solto = depois.find((p) => p.id === g.alvo)!
+    if (solto.dono === null) return
+    SOM_DO_PREMIO[solto.tipo]()
+    vibrar(25)
   }
 
   /** Tocou no título ou nos nomes? Abre direto o lugar de escrever. */
@@ -405,8 +520,8 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
     if (noLetreiro(moldura, formato, paraArte(e).y)) setTextos(true)
   }
 
-  /** Alça da coroa: puxa para aumentar e girar com um dedo só. */
-  function puxarAlca(e: PointerEvent<HTMLButtonElement>, k: CoroaNaFoto) {
+  /** Alça do prêmio: puxa para aumentar e girar com um dedo só. */
+  function puxarAlca(e: PointerEvent<HTMLButtonElement>, k: PremioNaFoto) {
     e.stopPropagation()
     const a = arteAtual.current!
     const c = daFotoParaTela(a, k.u, k.v)
@@ -415,8 +530,8 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
     alca.setPointerCapture(e.pointerId)
     const mover = (ev: globalThis.PointerEvent) => {
       const p = paraArte(ev)
-      mudarCoroa(k.id, {
-        tamanho: Math.min(1.5, Math.max(0.03, (k.tamanho * Math.hypot(p.x - c.x, p.y - c.y)) / Math.max(1, Math.hypot(p0.x - c.x, p0.y - c.y)))),
+      mudarPremio(k.id, {
+        tamanho: Math.min(1.5, Math.max(0.02, (k.tamanho * Math.hypot(p.x - c.x, p.y - c.y)) / Math.max(1, Math.hypot(p0.x - c.x, p0.y - c.y)))),
         giro: k.giro + Math.atan2(p.y - c.y, p.x - c.x) - Math.atan2(p0.y - c.y, p0.x - c.x),
       })
     }
@@ -430,13 +545,13 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
     alca.addEventListener('pointercancel', soltar)
   }
 
-  /** No computador, a rodinha do mouse aumenta a coroa escolhida ou a foto. */
+  /** No computador, a rodinha do mouse aumenta o prêmio escolhido ou a foto. */
   function aoRodar(e: WheelEvent) {
     const a = arteAtual.current
     if (!real || !a) return
     const fator = Math.exp(-e.deltaY * 0.0012)
-    const k = coroas.find((x) => x.id === escolhida)
-    if (k) mudarCoroa(k.id, { tamanho: Math.min(1.5, Math.max(0.03, k.tamanho * fator)) })
+    const k = premios.find((x) => x.id === escolhida)
+    if (k) mudarPremio(k.id, { tamanho: Math.min(1.5, Math.max(0.02, k.tamanho * fator)) })
     else mudarEnquadre(a, { ...a.enquadre, zoom: a.enquadre.zoom * fator })
   }
 
@@ -444,7 +559,7 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
   // Salvar e compartilhar
   // -------------------------------------------------------------------------
   const { dia, mes, ano } = partesDaData(legenda.quando)
-  const arquivo = `rei-da-areia-${ano}-${mes}-${dia}-${formato}.jpg`
+  const arquivo = `rei-da-arena-${ano}-${mes}-${dia}-${formato}.jpg`
   const entregando = useRef(false)
 
   async function entregar(como: 'salvar' | 'compartilhar') {
@@ -458,7 +573,7 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
       while (ocupadoAgora.current) await telaPintada()
       const blob = await gerar(arteAtual.current)
       setPreparando(null)
-      const desfecho = como === 'salvar' ? await salvarImagem(blob, arquivo) : await compartilharImagem(blob, arquivo)
+      const desfecho = como === 'salvar' ? await salvarImagem(blob, arquivo) : await compartilharArquivo(blob, arquivo)
       if (desfecho === 'salvo') avisar('Foto salva!')
       else if (desfecho === 'compartilhado' && como === 'compartilhar') avisar('Foto enviada!')
       // Demorou a ficar pronta e o celular não abriu o menu: agora ela já está pronta, o próximo toque abre.
@@ -473,8 +588,8 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
     }
   }
 
-  const coroaEscolhida = real ? coroas.find((k) => k.id === escolhida) : undefined
-  const podeMandar = podeCompartilharImagem()
+  const premioEscolhido = real ? premios.find((p) => p.id === escolhida) : undefined
+  const podeMandar = podeCompartilhar('image/jpeg')
   const { titulo, nomes } = textosDaLegenda(legenda, quantos)
 
   return (
@@ -504,7 +619,8 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
               <p>{ocupado === 'abrindo' ? 'Abrindo a foto…' : 'Procurando os campeões…'}</p>
             </div>
           )}
-          {arte && coroaEscolhida && <Alcas arte={arte} coroa={coroaEscolhida} aoPuxar={puxarAlca} aoTirar={tirarCoroa} />}
+          {arte && alvo !== null && <Alvo arte={arte} rosto={gente[alvo]} />}
+          {arte && premioEscolhido && <Alcas arte={arte} premio={premioEscolhido} aoPuxar={puxarAlca} aoTirar={tirarPremio} />}
         </div>
       </div>
 
@@ -518,11 +634,26 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
           ))}
         </div>
 
-        {real ? (
+        {real && (premioEscolhido || somando) ? (
+          <div className="foto-ferramentas premios" role="group" aria-label={premioEscolhido ? 'Mudar o prêmio escolhido' : 'Qual prêmio pôr na foto'}>
+            {PREMIOS.map((tipo) => (
+              <button key={tipo} type="button" aria-pressed={premioEscolhido?.tipo === tipo} onClick={() => (premioEscolhido ? mudarTipo(premioEscolhido.id, tipo) : maisUm(tipo))}>
+                <img src={IMAGEM_DO_PREMIO[tipo]} alt="" /> {NOME_DO_PREMIO[tipo]}
+              </button>
+            ))}
+            {premioEscolhido ? (
+              <button type="button" onClick={() => tirarPremio(premioEscolhido.id)}><Icone nome="lixo" tamanho={22} /> Tirar</button>
+            ) : (
+              <button type="button" onClick={() => setSomando(false)}><Icone nome="fechar" tamanho={22} /> Fechar</button>
+            )}
+          </div>
+        ) : real ? (
           <div className="foto-ferramentas">
-            <button type="button" aria-label="Trocar foto" onClick={() => galeria.current!.click()}><Icone nome="imagem" tamanho={21} /> Trocar</button>
-            <button type="button" aria-label="Mais coroa" disabled={!!ocupado} onClick={maisUmaCoroa}><Icone nome="coroa" tamanho={21} /> + Coroa</button>
-            <button type="button" aria-label="Escrever os nomes" onClick={() => setTextos(true)}><Icone nome="lapis" tamanho={21} /> Nomes</button>
+            <button type="button" aria-label="Trocar foto" onClick={() => galeria.current!.click()}><Icone nome="imagem" tamanho={22} /> Trocar</button>
+            <button type="button" aria-label="Mais um prêmio" disabled={!!ocupado} onClick={() => setSomando(true)}><Icone nome="coroa" tamanho={22} /> + Prêmio</button>
+            <button type="button" aria-label="Pódio completo, com medalhas e lanterna" aria-pressed={podio} disabled={!!ocupado} onClick={trocarPodio}><Icone nome="trofeu" tamanho={22} /> Pódio</button>
+            <button type="button" aria-label="Inverter a ordem dos prêmios" disabled={!!ocupado || !premios.length} onClick={inverter}><Icone nome="trocar" tamanho={22} /> Inverter</button>
+            <button type="button" aria-label="Título e nomes" onClick={() => setTextos(true)}><Icone nome="lapis" tamanho={22} /> Título</button>
           </div>
         ) : (
           <div className="foto-escolher">
@@ -547,19 +678,20 @@ export function Foto({ inicio, aoVoltar }: { inicio: Legenda; aoVoltar: () => vo
 
       {textos && (
         <Painel titulo="Textos da foto" aoFechar={() => setTextos(false)} rodape={<button type="button" className="botao largo" onClick={() => setTextos(false)}>Pronto</button>}>
-          <label className="foto-campo primeiro">
-            Nomes (pode pôr o @ do Instagram)
-            <input value={legenda.nomes} maxLength={90} placeholder="Quem ganhou?" onChange={(e) => escrever({ nomes: e.target.value })} autoComplete="off" autoCapitalize="words" enterKeyHint="done" />
-          </label>
-          <h3 className="painel-titulo">Título</h3>
+          <h3 className="painel-titulo primeiro">Título</h3>
           <div className="fichas">
             {titulosPara(quantos).map((t) => (
-              <button key={t} type="button" className={`sugestao ${t === titulo ? 'escolhido' : ''}`} aria-pressed={t === titulo} onClick={() => escrever({ titulo: t })}>{t}</button>
+              <button key={t} type="button" className={`sugestao ${t === titulo ? 'escolhido' : ''}`} aria-pressed={t === titulo} onClick={() => { setTituloProprio(''); escrever({ titulo: t }) }}>{t}</button>
             ))}
           </div>
           <label className="foto-campo">
             Ou escreva o seu
-            <input value={titulo} maxLength={28} onChange={(e) => escrever({ titulo: e.target.value })} autoComplete="off" enterKeyHint="done" />
+            <input value={tituloProprio} maxLength={32} placeholder="Ex.: Os Donos da Quinta" autoComplete="off" autoCapitalize="words" enterKeyHint="done"
+              onChange={(e) => { setTituloProprio(e.target.value); escrever({ titulo: e.target.value.trim() || null }) }} />
+          </label>
+          <label className="foto-campo">
+            Nomes (pode pôr o @ do Instagram)
+            <input value={legenda.nomes} maxLength={90} placeholder="Quem ganhou?" onChange={(e) => escrever({ nomes: e.target.value })} autoComplete="off" autoCapitalize="words" enterKeyHint="done" />
           </label>
           <label className="foto-campo">
             Turma, lugar e data
@@ -597,17 +729,29 @@ function entre(de: Enquadre, ate: Enquadre, t: number): Enquadre {
   return { zoom: meio(de.zoom, ate.zoom), x: meio(de.x, ate.x), y: meio(de.y, ate.y), sobra: Math.max(de.sobra, ate.sobra) }
 }
 
-/** Contorno da coroa escolhida, com o botão de tirar e a alça de aumentar e girar. */
-function Alcas({ arte, coroa, aoPuxar, aoTirar }: { arte: Arte; coroa: CoroaNaFoto; aoPuxar: (e: PointerEvent<HTMLButtonElement>, k: CoroaNaFoto) => void; aoTirar: (id: number) => void }) {
-  const c = daFotoParaTela(arte, coroa.u, coroa.v)
-  const largura = coroa.tamanho * c.larguraDaFoto
-  const H = ALTURA[arte.formato]
+/** Um ponto do caminho entre o lugar antigo e o novo de um prêmio (t de 0 a 1). */
+function noCaminho(de: LugarDaCoroa, ate: LugarDaCoroa, t: number): LugarDaCoroa {
+  const meio = (a: number, b: number) => a + (b - a) * t
+  return { u: meio(de.u, ate.u), v: meio(de.v, ate.v), tamanho: meio(de.tamanho, ate.tamanho), giro: meio(de.giro, ate.giro) }
+}
+
+/** Contorno do prêmio escolhido, com o botão de tirar e a alça de aumentar e girar. */
+function Alcas({ arte, premio, aoPuxar, aoTirar }: { arte: Arte; premio: PremioNaFoto; aoPuxar: (e: PointerEvent<HTMLButtonElement>, k: PremioNaFoto) => void; aoTirar: (id: number) => void }) {
+  const c = caixaDoPremio(arte, premio)
   return (
-    <div className="alcas" style={{ left: `${(c.x / L) * 100}%`, top: `${(c.y / H) * 100}%`, width: `${(largura / L) * 100}%`, aspectRatio: '200 / 150', transform: `translate(-50%, -82.7%) rotate(${coroa.giro + c.giro}rad)`, transformOrigin: '50% 82.7%' }}>
-      <button type="button" className="alca-tirar" aria-label="Tirar esta coroa" onClick={() => aoTirar(coroa.id)}><Icone nome="fechar" tamanho={18} /></button>
-      <button type="button" className="alca-girar" aria-label="Arraste para aumentar e girar a coroa" onPointerDown={(e) => aoPuxar(e, coroa)}><Icone nome="trocar" tamanho={18} /></button>
+    <div className="alcas" style={{ left: `${(c.x / L) * 100}%`, top: `${(c.y / ALTURA[arte.formato]) * 100}%`, width: `${(c.l / L) * 100}%`, aspectRatio: `${c.l} / ${c.a}`, transform: `translate(-50%, -50%) rotate(${c.giro}rad)` }}>
+      <button type="button" className="alca-tirar" aria-label={`Tirar: ${NOME_DO_PREMIO[premio.tipo]}`} onClick={() => aoTirar(premio.id)}><Icone nome="fechar" tamanho={18} /></button>
+      <button type="button" className="alca-girar" aria-label={`Arraste para aumentar e girar: ${NOME_DO_PREMIO[premio.tipo]}`} onPointerDown={(e) => aoPuxar(e, premio)}><Icone nome="trocar" tamanho={18} /></button>
     </div>
   )
+}
+
+/** Círculo no rosto em que o prêmio arrastado vai grudar se for solto agora. */
+function Alvo({ arte, rosto }: { arte: Arte; rosto: Cabeca }) {
+  const alto = daFotoParaTela(arte, rosto.u, rosto.v)
+  const queixo = daFotoParaTela(arte, rosto.queixo.u, rosto.queixo.v)
+  const lado = rosto.tamanho * alto.larguraDaFoto * 1.12
+  return <div className="alvo" style={{ left: `${((alto.x + queixo.x) / 2 / L) * 100}%`, top: `${((alto.y + queixo.y) / 2 / ALTURA[arte.formato]) * 100}%`, width: `${(lado / L) * 100}%` }} />
 }
 
 /** Prévia pequena de cada moldura, desenhada com a foto de verdade. */

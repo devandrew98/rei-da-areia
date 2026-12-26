@@ -1,8 +1,10 @@
 // Desenha a foto dos campeões pronta para postar: foto, coroas, moldura e textos, tudo num canvas.
 // O mesmo desenho serve para a prévia na tela, para as miniaturas e para o arquivo final.
-import { bolaSvg, coroaSvg, svgParaUrl, trofeuSvg } from '../desenhos/ouro.ts'
+import { bolaSvg, svgParaUrl, trofeuSvg } from '../desenhos/ouro.ts'
+import { DESENHO_DO_PREMIO, MEDIDAS } from '../desenhos/premios.ts'
 import { COR, NOME_DO_APP } from '../marca.ts'
-import type { CoroaNaFoto } from './rostos.ts'
+import { PREMIOS, reguaDoPremio, type Premio, type PremioNaFoto } from './premios.ts'
+import type { LugarDaCoroa } from './procurar.ts'
 
 export type Formato = 'story' | 'feed'
 export type Moldura = 'praia' | 'figurinha' | 'arena'
@@ -38,7 +40,8 @@ export interface Arte {
   moldura: Moldura
   foto: Foto
   enquadre: Enquadre
-  coroas: CoroaNaFoto[]
+  /** Coroas, medalhas e lanternas */
+  premios: PremioNaFoto[]
   titulo: string
   nomes: string
   /** No desenho sem foto o campeão já segura um troféu; o da moldura sai para não repetir */
@@ -62,34 +65,40 @@ const imagem = (url: string) => {
   img.src = url
   return img
 }
-const COROA = imagem(svgParaUrl(coroaSvg))
+const IMAGEM_DO_PREMIO = Object.fromEntries(PREMIOS.map((p) => [p, imagem(svgParaUrl(DESENHO_DO_PREMIO[p]))])) as Record<Premio, HTMLImageElement>
 const TROFEU = imagem(svgParaUrl(trofeuSvg))
 const BOLA = imagem(svgParaUrl(bolaSvg))
 
 /** Espera desenhos e letras ficarem prontos; sem isso a primeira foto sairia com a letra errada. */
 export async function prepararArte() {
   await Promise.all([
-    ...[COROA, TROFEU, BOLA].map((i) => i.decode().catch(() => {})),
+    ...[...Object.values(IMAGEM_DO_PREMIO), TROFEU, BOLA].map((i) => i.decode().catch(() => {})),
     document.fonts.load('900 100px Unbounded', 'Rei ção'),
     document.fonts.load('700 40px Figtree', 'Rei ção'),
   ])
 }
 
-/** Coroa já com a sombra, desenhada uma vez por tamanho. O desenho original é bonito, mas lento para refazer a cada quadro. */
-const coroasProntas = new Map<number, HTMLCanvasElement>()
-function coroaPronta(largura: number) {
-  const lado = [128, 256, 512].find((d) => d >= largura) ?? 1024
-  let t = coroasProntas.get(lado)
+/** Folga em volta do prêmio pronto, para a sombra caber (fração da largura). */
+const FOLGA = 0.15
+
+/** Prêmio já com a sombra, desenhado uma vez por tamanho. O desenho original é bonito, mas lento para refazer a cada quadro. */
+const premiosProntos = new Map<string, HTMLCanvasElement>()
+function premioPronto(tipo: Premio, largura: number) {
+  const lado = [64, 128, 256, 512].find((d) => d >= largura) ?? 1024
+  const chave = `${tipo}-${lado}`
+  let t = premiosProntos.get(chave)
   if (!t) {
+    const altura = (lado * MEDIDAS[tipo].altura) / MEDIDAS[tipo].largura
     t = document.createElement('canvas')
-    t.width = lado * 1.3
-    t.height = lado * 1.05
+    t.width = lado * (1 + FOLGA * 2)
+    t.height = altura + lado * FOLGA * 2
     const c = t.getContext('2d')!
-    c.shadowColor = 'rgb(20 8 0 / .5)'
-    c.shadowBlur = lado * 0.07
-    c.shadowOffsetY = lado * 0.035
-    c.drawImage(COROA, lado * 0.15, lado * 0.15, lado, lado * 0.75)
-    coroasProntas.set(lado, t)
+    // a lanterna brilha; os outros fazem sombra
+    c.shadowColor = tipo === 'lanterna' ? 'rgb(255 170 40 / .75)' : 'rgb(20 8 0 / .5)'
+    c.shadowBlur = lado * (tipo === 'lanterna' ? 0.13 : 0.07)
+    c.shadowOffsetY = tipo === 'lanterna' ? 0 : lado * 0.035
+    c.drawImage(IMAGEM_DO_PREMIO[tipo], lado * FOLGA, lado * FOLGA, lado, altura)
+    premiosProntos.set(chave, t)
   }
   return t
 }
@@ -143,7 +152,7 @@ function quebrar(c: C, texto: string, largura: number, linhasMax: number, maximo
   }
 }
 
-/** "Reis da Areia" vira ["Reis da", "Areia"]: a última palavra é a gigante. */
+/** "Reis da Arena" vira ["Reis da", "Arena"]: a última palavra é a gigante. */
 function partirTitulo(titulo: string): [string, string] {
   const palavras = titulo.trim().split(/\s+/)
   return [palavras.slice(0, -1).join(' '), palavras.at(-1) ?? '']
@@ -326,7 +335,7 @@ export function daTelaParaFoto(arte: Arte, x: number, y: number) {
 }
 
 /** Enquadra sozinho: os coroados no centro, na altura boa, e ninguém cortado. */
-export function enquadrarRostos(foto: { width: number; height: number }, q: Quadro, coroas: Omit<CoroaNaFoto, 'id'>[]): Enquadre {
+export function enquadrarRostos(foto: { width: number; height: number }, q: Quadro, coroas: LugarDaCoroa[]): Enquadre {
   if (!coroas.length) return ENQUADRE_PADRAO
   const cobrir = Math.max(q.l / foto.width, q.a / foto.height)
   // Caixa em volta das cabeças, com sobra para a coroa e os ombros
@@ -426,16 +435,16 @@ function desenharFoto(c: C, arte: Arte, recorte: (c: C) => void) {
 }
 
 // ---------------------------------------------------------------------------
-// As coroas
+// Os prêmios
 // ---------------------------------------------------------------------------
 
-/** O que está se mexendo: quando cada coroa começou a cair. */
+/** O que está se mexendo: quando cada prêmio começou a cair. */
 export interface Quedas {
   inicio: Map<number, number>
   agora: number
 }
 
-/** Quanto a coroa ainda está no ar enquanto cai (0 = já assentou). */
+/** Quanto o prêmio ainda está no ar enquanto cai (0 = já assentou). */
 export const TEMPO_DA_QUEDA = 750
 function alturaDaQueda(t: number) {
   if (t >= 1) return 0
@@ -445,31 +454,62 @@ function alturaDaQueda(t: number) {
   return 0.025 * (1 - ((t - 0.9) / 0.1) ** 2)
 }
 
-/** As coroas passam por cima da moldura da foto, mas somem se a cabeça saiu do quadro. */
-function desenharCoroas(c: C, arte: Arte, quedas?: Quedas) {
+/** A caixa em volta de um prêmio, no canvas: serve para desenhar, para o contorno de seleção e para saber em qual o dedo tocou. */
+export function caixaDoPremio(arte: Arte, k: PremioNaFoto) {
+  const apoio = daFotoParaTela(arte, k.u, k.v)
+  const m = MEDIDAS[k.tipo]
+  const l = k.tamanho * apoio.larguraDaFoto
+  const a = (l * m.altura) / m.largura
+  const giro = k.giro + apoio.giro
+  const ateOMeio = (0.5 - m.ancora) * a
+  return { apoio, l, a, giro, ancora: m.ancora, x: apoio.x - Math.sin(giro) * ateOMeio, y: apoio.y + Math.cos(giro) * ateOMeio }
+}
+
+const PENDURADOS: Premio[] = ['prata', 'bronze']
+const NA_CABECA: Premio[] = ['lanterna', 'coroa']
+
+/**
+ * Coroa e lanterna passam por cima da moldura; a medalha faz parte da foto e é cortada junto com ela.
+ * Tudo some se a pessoa saiu do quadro.
+ */
+function desenharPremios(c: C, arte: Arte, quais: Premio[], quedas?: Quedas) {
   const q = quadroDaFoto(arte.moldura, arte.formato)
-  for (const k of arte.coroas) {
-    const p = daFotoParaTela(arte, k.u, k.v)
-    const px = (p.x - q.cx) * Math.cos(q.giro) + (p.y - q.cy) * Math.sin(q.giro)
-    const py = -(p.x - q.cx) * Math.sin(q.giro) + (p.y - q.cy) * Math.cos(q.giro)
+  c.save()
+  if (quais === PENDURADOS) {
+    c.translate(q.cx, q.cy)
+    c.rotate(q.giro)
+    c.beginPath()
+    c.rect(-q.l / 2, -q.a / 2, q.l, q.a)
+    c.rotate(-q.giro)
+    c.translate(-q.cx, -q.cy)
+    c.clip()
+  }
+  for (const k of arte.premios) {
+    if (!quais.includes(k.tipo)) continue
+    const { apoio, l, a, giro, ancora } = caixaDoPremio(arte, k)
+    const px = (apoio.x - q.cx) * Math.cos(q.giro) + (apoio.y - q.cy) * Math.sin(q.giro)
+    const py = -(apoio.x - q.cx) * Math.sin(q.giro) + (apoio.y - q.cy) * Math.cos(q.giro)
     if (Math.abs(px) > q.l / 2 || Math.abs(py) > q.a / 2) continue
-    const largura = k.tamanho * p.larguraDaFoto
     const inicio = quedas?.inicio.get(k.id)
     const t = quedas && inicio !== undefined ? (quedas.agora - inicio) / TEMPO_DA_QUEDA : 1
     if (t < 0) continue
-    const queda = alturaDaQueda(t) * (p.y + largura)
-    girado(c, p.x, p.y - queda, k.giro + q.giro + (t < 0.55 ? (0.55 - t) * 0.9 : 0), () => {
-      // A coroa pronta tem uma folga de 15% em volta, para a sombra.
-      c.drawImage(coroaPronta(largura * escalaAtual), -largura * 0.65, -largura * 0.77, largura * 1.3, largura * 1.05)
+    const queda = alturaDaQueda(t) * (apoio.y + a)
+    // Cai rodando; a medalha, depois de cair, ainda balança um pouco no pescoço.
+    const balanco = t < 0.55 ? (0.55 - t) * 0.9 : quais === PENDURADOS && t < 1 ? Math.sin(((t - 0.55) / 0.45) * Math.PI * 2) * 0.17 * (1 - t) * 2.2 : 0
+    girado(c, apoio.x, apoio.y - queda, giro + balanco, () => {
+      c.drawImage(premioPronto(k.tipo, l * escalaAtual), -l * (0.5 + FOLGA), -a * ancora - l * FOLGA, l * (1 + FOLGA * 2), a + l * FOLGA * 2)
     })
   }
+  c.restore()
 }
 
-/** Nada de confete em cima do rosto dos campeões. */
+/** Nada de confete em cima do rosto de quem ganhou prêmio. */
 function pertoDeUmRosto(arte: Arte) {
-  const zonas = arte.coroas.map((k) => {
+  const zonas = arte.premios.map((k) => {
     const p = daFotoParaTela(arte, k.u, k.v)
-    return { x: p.x, y: p.y + k.tamanho * p.larguraDaFoto * 0.3, raio: k.tamanho * p.larguraDaFoto * 1.15 }
+    const regua = reguaDoPremio(k) * p.larguraDaFoto
+    // A coroa fica acima do rosto; a medalha, abaixo.
+    return { x: p.x, y: p.y + regua * (PENDURADOS.includes(k.tipo) ? -0.15 : 0.3), raio: regua * 1.15 }
   })
   return (x: number, y: number) => zonas.some((z) => Math.hypot(z.x - x, z.y - y) < z.raio)
 }
@@ -497,6 +537,7 @@ function praia(arte: Arte, H: number, quedas?: Quedas): Pedaco[] {
   const foto = (c: C) => {
     desenharFoto(c, arte, (c) => c.rect(-q.l / 2, -q.a / 2, q.l, q.a))
     confete(c, 46, y * 0.8, [COR.sol, COR.branco, COR.coral, COR.marClaro], pertoDeUmRosto(arte))
+    desenharPremios(c, arte, PENDURADOS, quedas)
   }
 
   const cartaz = (c: C) => {
@@ -561,7 +602,7 @@ function praia(arte: Arte, H: number, quedas?: Quedas): Pedaco[] {
     marca(c, 540, H - (story ? 38 : 17), story ? 36 : 27, COR.branco)
   }
 
-  return [{ desenhar: foto }, { fixo: { de: y - 270, ate: H }, desenhar: cartaz }, { desenhar: (c) => desenharCoroas(c, arte, quedas) }]
+  return [{ desenhar: foto }, { fixo: { de: y - 270, ate: H }, desenhar: cartaz }, { desenhar: (c) => desenharPremios(c, arte, NA_CABECA, quedas) }]
 }
 
 /** Figurinha de álbum: cartão inclinado com borda branca, tarja e números. */
@@ -606,7 +647,8 @@ function figurinha(arte: Arte, H: number, quedas?: Quedas): Pedaco[] {
         c.fillText(`Futevôlei ${arte.ano}`, 0, 14)
       })
     })
-    desenharCoroas(c, arte, quedas)
+    desenharPremios(c, arte, PENDURADOS, quedas)
+    desenharPremios(c, arte, NA_CABECA, quedas)
   }
 
   const frente = (c: C) => {
@@ -718,7 +760,8 @@ function arena(arte: Arte, H: number, quedas?: Quedas): Pedaco[] {
 
   const festa = (c: C) => {
     confete(c, 80, H * 0.62, [COR.sol, COR.solClaro, '#fff6cf', '#e79b00'], pertoDeUmRosto(arte), semente(3))
-    desenharCoroas(c, arte, quedas)
+    desenharPremios(c, arte, PENDURADOS, quedas)
+    desenharPremios(c, arte, NA_CABECA, quedas)
   }
 
   const letreiro = (c: C) => {

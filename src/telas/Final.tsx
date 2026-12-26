@@ -7,10 +7,13 @@ import { ListaDeJogos, Tabela } from '../componentes/Tabela.tsx'
 import { nomeDe, nomesDe } from '../componentes/TextoDaDupla.ts'
 import { CenaPodio } from '../desenhos/CenaPodio.tsx'
 import { Confete } from '../efeitos/Confete.tsx'
+import { useSomDeShow } from '../efeitos/audio.ts'
 import { useCorDaBarra, useTelaAcesa, useVoltar, vibrar } from '../efeitos/celular.ts'
 import { compartilharTexto, textoDoRanking } from '../efeitos/compartilhar.ts'
-import { calar, narrar } from '../efeitos/narrador.ts'
+import { calar, duracaoDaFala, narrar } from '../efeitos/narrador.ts'
 import * as som from '../efeitos/som.ts'
+import { lerDados } from '../estado/dados.ts'
+import { falas } from '../regras/falas.ts'
 import { campeoes, duplaDaNoite, empatadosNoTopo, maiorSequencia, melhoresNoSaldo, podio } from '../regras/ranking.ts'
 import type { Sessao } from '../regras/tipos.ts'
 import '../estilo/final.css'
@@ -57,6 +60,7 @@ export function Final({ sessao, comCerimonia, aoFazerFoto, aoFechar, aoReabrir, 
   useTelaAcesa()
   useVoltar(aoFechar)
   useCorDaBarra('#ffc914')
+  useSomDeShow(comCerimonia && (lerDados().ajustes.sons || lerDados().ajustes.narrador))
 
   useEffect(() => {
     if (!comCerimonia) return
@@ -64,7 +68,7 @@ export function Final({ sessao, comCerimonia, aoFazerFoto, aoFechar, aoReabrir, 
     let soltar = () => {}
     const interrompido = new Promise<void>((r) => (soltar = r))
     const segundos = (s: number) => Promise.race([new Promise((r) => setTimeout(r, s * 1000)), interrompido])
-    const nomesDoDegrau = (i: number) => nomesDe(sessao, degraus[i].flatMap((l) => l.ids))
+    const nomes = (ids: string[]) => ids.map((id) => nomeDe(sessao, id))
 
     const coroar = () => {
       setAto(4)
@@ -73,38 +77,44 @@ export function Final({ sessao, comCerimonia, aoFazerFoto, aoFechar, aoReabrir, 
       som.torcida(4)
       donos.forEach((_, k) => setTimeout(som.coroa, 1300 + k * 220))
       vibrar([80, 50, 80, 50, 80, 50, 400])
-      void narrar(`${nomesDe(sessao, donos)}! ${vitorias(degraus[0]?.[0].vitorias ?? 0)}!`)
+      void narrar(falas.campeoes(nomes(donos), nomesDe(sessao, donos), vitorias(degraus[0]?.[0].vitorias ?? 0)))
     }
     pular.current = () => {
       if (!vivo) return
       vivo = false
       calar()
+      som.cortarSons()
       soltar()
       coroar()
     }
     async function cerimonia() {
       som.apito(0.35, 0.35, 0.9)
-      void narrar('Fim de jogo!')
-      await segundos(1.6)
-      for (const [i, texto] of [[2, 'Terceiro lugar'], [1, 'Segundo lugar']] as const) {
+      void narrar(falas.fimDeJogo())
+      await segundos(Math.max(1.6, duracaoDaFala(falas.fimDeJogo()) + 0.2))
+      for (const i of [2, 1] as const) {
         if (!vivo) return
         if (!degraus[i]) continue
         setAto(i === 2 ? 1 : 2)
         som.impacto(i === 2 ? 'fora' : 'mar')
         vibrar(60)
-        await Promise.race([Promise.all([narrar(`${texto}: ${nomesDoDegrau(i)}!`, 1.25), segundos(1.4)]), segundos(2.9)])
+        const ids = degraus[i].flatMap((l) => l.ids)
+        const fala = falas.lugar(i === 2 ? 3 : 2, nomes(ids), nomesDe(sessao, ids))
+        await Promise.race([Promise.all([narrar(fala), segundos(1.4)]), segundos(Math.max(2.9, duracaoDaFala(fala) + 0.2))])
       }
       if (!vivo) return
       setAto(3)
-      som.tambor(2)
-      void narrar('E quem reinou na areia foi...')
-      await segundos(2)
+      // O tambor rufa até a frase terminar, e mais um instante de suspense.
+      const suspense = Math.max(2, duracaoDaFala(falas.suspense()) + 0.5)
+      som.tambor(suspense)
+      void narrar(falas.suspense())
+      await segundos(suspense)
       if (!vivo) return
       vivo = false
       coroar()
     }
     void cerimonia()
     return () => {
+      if (vivo) som.cortarSons() // foi direto para a foto, no meio da cerimônia
       vivo = false
       soltar()
       calar()
@@ -159,7 +169,7 @@ export function Final({ sessao, comCerimonia, aoFazerFoto, aoFechar, aoReabrir, 
         )}
         {ato === 1 && <h1 key="3">3º lugar</h1>}
         {ato === 2 && <h1 key="2">2º lugar</h1>}
-        {ato === 3 && <h1 key="s" className="final-suspense">E quem reinou na areia foi…</h1>}
+        {ato === 3 && <h1 key="s" className="final-suspense">E quem reinou na arena foi…</h1>}
         {ato === 4 && (
           <div key="c" className="final-campeoes">
             <p>1º lugar</p>

@@ -11,6 +11,8 @@
   position: absolute; inset: auto var(--lado) calc(var(--base) + 10px);
   display: grid; gap: 14px; justify-items: center; max-width: 460px; margin-inline: auto;
 }
+.inicio-extras { display: flex; flex-wrap: wrap; justify-content: center; }
+.inicio-extras .texto-botao { padding-inline: 11px; }
 .continuar {
   width: 100%; padding: 14px 18px; border-radius: 22px; background: #fff; text-align: left;
   display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px;

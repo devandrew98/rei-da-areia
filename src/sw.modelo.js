@@ -1,4 +1,4 @@
-// Service worker do Rei da Areia: guarda o app no celular para abrir sem internet.
+// Service worker do Rei da Arena: guarda o app no celular para abrir sem internet.
 // Os nomes em maiúsculas abaixo são preenchidos pelo vite.config.ts na hora do build.
 const CACHE = 'rei-da-areia-__VERSAO__'
 const ARQUIVOS = '__ARQUIVOS__'

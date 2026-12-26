@@ -4,7 +4,7 @@ import { Icone } from '../componentes/Icone.tsx'
 import { Painel } from '../componentes/Painel.tsx'
 import { Chave, EscolherPontos, textoVaiA3 } from '../componentes/Regras.tsx'
 import { nomeDe } from '../componentes/TextoDaDupla.ts'
-import { temNarrador } from '../efeitos/narrador.ts'
+import { useVozDisponivel } from '../efeitos/narrador.ts'
 import { ajustar, jogar, usarDados } from '../estado/dados.ts'
 import { adicionarJogador, filaEmDuplas, irEmbora, mudarRegras, naQuadra, podeSair, renomear, trocarDeLugar, voltarParaTurma } from '../regras/jogo.ts'
 import { limparNome, mesmoNome } from '../regras/nomes.ts'
@@ -21,6 +21,7 @@ interface Props {
 
 export function PainelTurma({ sessao, aoFechar, aoAvisar, aoSortearDeNovo, aoSair }: Props) {
   const { ajustes } = usarDados()
+  const voz = useVozDisponivel()
   const [novo, setNovo] = useState('')
   const [erro, setErro] = useState('')
   const [escolhido, setEscolhido] = useState<string | null>(null)
@@ -141,7 +142,7 @@ export function PainelTurma({ sessao, aoFechar, aoAvisar, aoSortearDeNovo, aoSai
         <Chave ligado={sessao.config.vaiA3} aoMudar={(vaiA3) => regras({ vaiA3 })} titulo={textoVaiA3(sessao.config)} />
         <Chave ligado={sessao.config.contarDerrotas} aoMudar={(contarDerrotas) => regras({ contarDerrotas })} titulo="Mostrar derrotas no ranking" />
         <Chave ligado={ajustes.sons} aoMudar={(sons) => ajustar({ sons })} titulo="Sons" />
-        {temNarrador() && <Chave ligado={ajustes.narrador} aoMudar={(narrador) => ajustar({ narrador })} titulo="Locutor" detalhe="Narra o sorteio, o vai a 3 e as vitórias." />}
+        {voz && <Chave ligado={ajustes.narrador} aoMudar={(narrador) => ajustar({ narrador })} titulo="Locutor" detalhe="Narra o sorteio, o vai a 3 e as vitórias." />}
       </div>
 
       <div className="painel-escolhas" style={{ marginTop: 20 }}>

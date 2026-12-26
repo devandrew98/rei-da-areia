@@ -27,6 +27,8 @@
 
 .alcas { position: absolute; pointer-events: none; border: 2px dashed #fff; border-radius: 12px; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7)); }
 .alcas button { position: absolute; width: 44px; height: 44px; margin: -22px; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+/* quem vai receber o prêmio que está sendo arrastado */
+.alvo { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 4px solid var(--sol); box-shadow: 0 0 0 3px rgb(3 17 31 / 0.55), inset 0 0 0 3px rgb(3 17 31 / 0.35); pointer-events: none; animation: surgir 0.12s; }
 /* o alvo do dedo tem 44 px; a bolinha que aparece é menor para não tampar o rosto */
 .alcas button::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: #fff; z-index: -1; }
 /* Ficam para fora da coroa: o celular "puxa" o toque para o botão mais perto, e sem essa folga
@@ -41,11 +43,15 @@
 .molduras canvas { height: 72px; border-radius: 8px; outline: 3px solid transparent; outline-offset: 2px; transition: outline-color 0.15s; }
 .molduras [aria-checked='true'] canvas { outline-color: var(--sol); }
 .molduras [aria-checked='true'] { color: var(--sol); }
-.foto-ferramentas { display: flex; justify-content: center; gap: 8px; }
-.foto-ferramentas button { display: inline-flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 13px; border-radius: 15px; background: rgb(255 255 255 / 0.13); font-weight: 700; font-size: 15px; white-space: nowrap; }
+/* cinco botões do mesmo tamanho, com o desenho em cima do nome */
+.foto-ferramentas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.foto-ferramentas button { display: grid; justify-items: center; align-content: center; gap: 4px; height: 58px; border-radius: 15px; background: rgb(255 255 255 / 0.13); font-weight: 700; font-size: clamp(12px, 3.5vw, 14px); line-height: 1; white-space: nowrap; }
 .foto-ferramentas button:disabled { opacity: 0.45; }
-.foto-ferramentas svg { flex: none; }
 .foto-ferramentas button:active { background: rgb(255 255 255 / 0.26); }
+.foto-ferramentas [aria-pressed='true'] { background: #fff; color: var(--tinta); }
+.foto-ferramentas img { height: 27px; margin-block: -1px -2px; }
+/* escolhendo o prêmio: a troca de botões aparece com um sopro, para dar para notar */
+.foto-ferramentas.premios { animation: surgir 0.16s; }
 .foto-escolher, .foto-acoes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
 .foto-escolher .botao { padding-inline: 10px; font-size: 16px; }
 /* o aviso toma o lugar da barra do alto por um instante, para não tampar nem os rostos nem o letreiro */
@@ -72,12 +78,11 @@
 @media (max-height: 460px) {
   .molduras canvas { height: 56px; }
   .foto-pe { gap: 9px; padding-bottom: 8px; align-self: end; }
+  .foto-ferramentas button { height: 50px; }
   .foto-pe .botao { min-height: 48px; font-size: 15px; }
   .foto-topo { padding-bottom: 2px; }
 }
-/* pouco espaço para os lados: letras um pouco menores, e na barra de ferramentas ficam só os nomes */
+/* pouco espaço para os lados: letras um pouco menores */
 @media (max-width: 340px), (max-width: 700px) and (orientation: landscape) {
-  .foto-ferramentas button { padding: 0 11px; }
-  .foto-ferramentas svg { display: none; }
   .foto-pe .botao { padding-inline: 8px; gap: 7px; font-size: 15px; }
 }

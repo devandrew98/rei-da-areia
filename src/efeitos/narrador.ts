@@ -1,7 +1,53 @@
-// O locutor: usa a voz do próprio celular para narrar o sorteio e os momentos do jogo.
-import { lerDados } from '../estado/dados.ts'
+// O locutor. Fala com a voz que alguém gravou no app ou com a voz do próprio celular.
+import { lerDados, usarDados, type Ajustes } from '../estado/dados.ts'
+import type { Fala } from '../regras/falas.ts'
+import { lerGravacoes, usarGravacoes, type Gravacoes } from '../voz/gravacoes.ts'
+import { VOLUME } from './audio.ts'
+import { ehApple } from './celular.ts'
+import { duracaoDosPedacos, pararVoz, pedacosDe, tocarPedacos } from '../voz/tocar.ts'
 
 const fala = typeof speechSynthesis === 'undefined' ? null : speechSynthesis
+export const temVozDoCelular = () => fala !== null
+
+export type Voz = 'gravada' | 'celular'
+
+/**
+ * Qual voz o locutor tem para usar, ou null se nenhuma. A gravada tem preferência.
+ * No iPhone a voz do aparelho só entra se a pessoa escolher: enquanto ela fala, o iPhone abafa
+ * todos os outros sons, e o sorteio fica sem roleta e sem impacto.
+ */
+export function vozDisponivel({ voz }: Ajustes, gravacoes: Gravacoes): Voz | null {
+  if (voz !== 'celular' && gravacoes.size) return 'gravada'
+  if (fala && (voz === 'celular' || !ehApple())) return 'celular'
+  return gravacoes.size ? 'gravada' : null
+}
+
+/** A mesma pergunta, para usar dentro de um componente. */
+export function useVozDisponivel(): Voz | null {
+  const gravacoes = usarGravacoes()
+  return vozDisponivel(usarDados().ajustes, gravacoes)
+}
+
+const vozLigada = () => {
+  const { ajustes } = lerDados()
+  return ajustes.narrador ? vozDisponivel(ajustes, lerGravacoes()) : null
+}
+
+/** Fala. A promessa termina quando a fala acaba (ou logo, se o locutor estiver desligado). */
+export function narrar(oque: Fala): Promise<void> {
+  const voz = vozLigada()
+  if (voz === 'gravada') return tocarPedacos(pedacosDe(oque, lerGravacoes()), oque.grito ? VOLUME.comGrito : VOLUME.comVoz)
+  if (voz === 'celular') return falarComOCelular(oque)
+  return Promise.resolve()
+}
+
+/** Quantos segundos a fala vai durar. Só dá para saber da voz gravada; nos outros casos é 0. */
+export const duracaoDaFala = (oque: Fala) => (vozLigada() === 'gravada' ? duracaoDosPedacos(pedacosDe(oque, lerGravacoes())) : 0)
+
+export function calar() {
+  pararVoz()
+  fala?.cancel()
+}
 
 /** Escolhe a melhor voz em português do Brasil que o aparelho tiver. */
 function vozBrasileira(): SpeechSynthesisVoice | null {
@@ -12,11 +58,7 @@ function vozBrasileira(): SpeechSynthesisVoice | null {
 // Alguns navegadores só carregam as vozes depois de alguém pedir.
 fala?.getVoices()
 
-export const temNarrador = () => fala !== null
-
-/** Fala o texto. A promessa termina quando a fala acaba (ou logo, se o locutor estiver desligado). */
-export function narrar(texto: string, velocidade = 1.12): Promise<void> {
-  if (!fala || !lerDados().ajustes.narrador) return Promise.resolve()
+function falarComOCelular({ texto, velocidade = 1.12 }: Fala): Promise<void> {
   return new Promise((pronto) => {
     const frase = new SpeechSynthesisUtterance(texto)
     const voz = vozBrasileira()
@@ -30,8 +72,6 @@ export function narrar(texto: string, velocidade = 1.12): Promise<void> {
       clearTimeout(limite)
       pronto()
     }
-    fala.speak(frase)
+    fala!.speak(frase)
   })
 }
-
-export const calar = () => fala?.cancel()

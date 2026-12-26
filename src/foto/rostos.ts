@@ -1,27 +1,20 @@
 // Acha os rostos na foto para pôr a coroa na cabeça certa.
 // Tudo acontece dentro do aparelho: a foto nunca é enviada para lugar nenhum.
-import type { LugarDaCoroa } from './procurar.ts'
+import type { Cabeca, LugarDaCoroa } from './procurar.ts'
 import type { Pedido } from './rostos.worker.ts'
-
-export type { LugarDaCoroa }
-
-/** Uma coroa presa na foto. */
-export interface CoroaNaFoto extends LugarDaCoroa {
-  id: number
-}
 
 let ajudante: Worker | null = null
 let proximo = 1
-const esperando = new Map<number, { achou: (c: LugarDaCoroa[]) => void; falhou: (e: Error) => void }>()
+const esperando = new Map<number, { achou: (c: Cabeca[]) => void; falhou: (e: Error) => void }>()
 
 /** Liga o detector num canto separado e já deixa os pesos baixados. Não pesa na tela: pode chamar cedo. */
 export function prepararDetector(): Worker {
   if (ajudante) return ajudante
   const novo = new Worker(new URL('./rostos.worker.ts', import.meta.url), { type: 'module' })
-  novo.onmessage = ({ data }: MessageEvent<{ id: number; coroas?: LugarDaCoroa[]; erro?: string }>) => {
+  novo.onmessage = ({ data }: MessageEvent<{ id: number; gente?: Cabeca[]; erro?: string }>) => {
     const quem = esperando.get(data.id)
     esperando.delete(data.id)
-    if (data.coroas) quem?.achou(data.coroas)
+    if (data.gente) quem?.achou(data.gente)
     else quem?.falhou(new Error(data.erro))
   }
   novo.onerror = () => {
@@ -34,17 +27,17 @@ export function prepararDetector(): Worker {
 }
 
 /**
- * Procura os rostos e devolve onde vai cada coroa. Os "quantos" primeiros são os campeões mais prováveis;
- * depois vem quem mais apareceu na foto.
+ * Procura os rostos e devolve cada pessoa: onde vai a coroa e onde está o queixo. Os "quantos" primeiros são
+ * os campeões mais prováveis; depois vem quem mais apareceu na foto. Com "todos", procura com calma a turma inteira.
  */
-export async function acharCoroas(foto: HTMLCanvasElement, quantos: number): Promise<LugarDaCoroa[]> {
+export async function acharGente(foto: HTMLCanvasElement, quantos: number, todos = false): Promise<Cabeca[]> {
   const detector = prepararDetector()
   const { width: l, height: a } = foto
   const { data: dados } = foto.getContext('2d')!.getImageData(0, 0, l, a)
   const id = proximo++
   return new Promise((achou, falhou) => {
     esperando.set(id, { achou, falhou })
-    detector.postMessage({ id, dados, l, a, quantos } satisfies Pedido, [dados.buffer])
+    detector.postMessage({ id, dados, l, a, quantos, todos } satisfies Pedido, [dados.buffer])
   })
 }
 

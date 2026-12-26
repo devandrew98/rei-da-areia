@@ -16,6 +16,7 @@ const DESENHOS = {
   enviar: <path d="M12 15V4M8 7.500L12 3.500l4 4M6 11H5v9h14v-9h-1" />,
   baixar: <path d="M12 4v11M8 11.500l4 4 4-4M5 20h14" />,
   dados: <path d="M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01" />,
+  pular: <path d="M6 5l7 7-7 7M18 5v14" />,
   trocar: <path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500" />,
   lapis: <path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" />,
   sair: <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />,

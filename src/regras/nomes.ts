@@ -31,7 +31,8 @@ export function separarNomes(texto: string): string[] {
 /** Compara nomes sem ligar para maiúsculas e acentos ("João" = "joao"). */
 export const mesmoNome = (a: string, b: string) => simplificar(a) === simplificar(b)
 
-const simplificar = (n: string) => n.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+/** O nome sem maiúsculas nem acentos. */
+export const simplificar = (n: string) => n.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
 /** Junta nomes novos a uma lista, separando os repetidos para avisar na tela. */
 export function juntarNomes(atuais: string[], novos: string[]): { lista: string[]; repetidos: string[] } {

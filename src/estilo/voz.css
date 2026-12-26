@@ -1,0 +1,63 @@
+/* Voz do locutor: a tela de escolha e o estúdio de gravação */
+.modos.voz-modos { grid-template-columns: 1fr; gap: 10px; }
+.voz-gravar { display: grid; gap: 14px; margin-top: 18px; }
+.voz-gravar progress { width: 100%; }
+.voz-nomes { margin-top: 18px; }
+.sugestao.gravado { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.voz-lista h3 { font-size: 15px; margin: 18px 0 4px; }
+.voz-lista li { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; gap: 12px; padding: 7px 0; border-top: 2px solid rgb(6 38 63 / 0.1); }
+.voz-lista li:first-child { border: 0; }
+.voz-lista span { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.voz-lista .redondo:disabled { opacity: 0.3; }
+.voz-arquivo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.voz-apagar { display: block; margin: 12px auto 0; }
+
+/* barra de progresso igual em todo navegador */
+progress { appearance: none; border: 0; height: 12px; border-radius: 6px; overflow: hidden; background: rgb(6 38 63 / 0.16); }
+progress::-webkit-progress-bar { background: none; }
+progress::-webkit-progress-value { background: var(--mar); border-radius: 6px; transition: width 0.3s; }
+progress::-moz-progress-bar { background: var(--mar); border-radius: 6px; }
+
+/* estúdio */
+.gravador { background: var(--noite); color: #fff; display: flex; flex-direction: column; }
+.gravador :focus-visible { outline-color: var(--sol); }
+.gravador .redondo { background: rgb(255 255 255 / 0.13); }
+.gravador-topo { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: var(--topo) var(--lado) 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gravador-topo progress { flex: 1; background: rgb(255 255 255 / 0.18); }
+.gravador-topo progress::-webkit-progress-value { background: var(--sol); }
+.gravador-topo progress::-moz-progress-bar { background: var(--sol); }
+.gravador-meio { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 14px; padding: 10px var(--lado); text-align: center; overflow: hidden; }
+.gravador-meio h1 { font-size: clamp(34px, 10.5vw, 64px); line-height: 1.06; max-width: 760px; width: 100%; animation: estourar-frase 0.3s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.gravador-meio h1.longa { font-size: clamp(28px, 8.4vw, 54px); }
+@keyframes estourar-frase { from { transform: scale(0.86); opacity: 0; } }
+.gravador-meio p { font-size: 18px; font-weight: 600; color: #b9ecff; max-width: 480px; text-wrap: balance; }
+.gravador-estado { font: 800 15px/1 var(--letra-forte) !important; color: var(--sol) !important; }
+
+/* o anel cresce com a voz: o app escreve o volume em --nivel */
+.gravador-anel { --nivel: 0; position: relative; display: grid; place-items: center; width: 112px; height: 112px; margin: 26px; border-radius: 50%; background: rgb(255 255 255 / 0.13); isolation: isolate; }
+.gravador-anel::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: var(--mar-claro); opacity: 0.4; transform: scale(calc(1 + var(--nivel) * 0.62)); transition: transform 0.07s linear; }
+.gravador-anel.falando { background: var(--coral); }
+.gravador-anel.falando::before { background: var(--coral); }
+.gravador-anel.guardado { background: var(--sol); color: var(--tinta); }
+.gravador-anel.guardado::before { display: none; }
+
+.gravador-pe { display: grid; gap: 10px; justify-items: center; padding: 10px var(--lado) calc(var(--base) + 10px); width: 100%; max-width: 560px; margin-inline: auto; }
+.gravador-pe .texto-botao { color: #fff; }
+.gravador-fim { display: flex; flex-wrap: wrap; justify-content: center; }
+.gravador-erro { font-weight: 700; color: #ffd0c7; text-align: center; }
+.gravador-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.gravador-botoes button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; padding: 6px 12px; border-radius: 18px; background: rgb(255 255 255 / 0.13); font-weight: 700; font-size: 16px; line-height: 1.15; }
+.gravador-botoes button:disabled { opacity: 0.4; }
+.gravador-botoes button:active:not(:disabled) { background: rgb(255 255 255 / 0.26); }
+.gravador-botoes svg { flex: none; }
+
+/* celular deitado: o anel vai para o lado da frase */
+@media (max-height: 560px) and (orientation: landscape) {
+  .gravador-meio { grid-template-columns: auto minmax(0, 1fr); column-gap: 30px; row-gap: 8px; text-align: left; justify-items: start; }
+  .gravador-anel { grid-row: 1 / 5; }
+  .gravador-meio h1, .gravador-meio h1.longa { font-size: clamp(26px, 5.4vw, 44px); }
+}
+/* tela baixinha em pé: menos ar em volta do anel */
+@media (max-height: 600px) and (orientation: portrait) {
+  .gravador-anel { width: 84px; height: 84px; margin: 18px; }
+}

@@ -4,26 +4,34 @@ import { Icone } from '../componentes/Icone.tsx'
 import { Chave, EscolherPontos, textoVaiA3 } from '../componentes/Regras.tsx'
 import { toque } from '../efeitos/som.ts'
 import { useCorDaBarra, useVoltar } from '../efeitos/celular.ts'
+import { useVozDisponivel } from '../efeitos/narrador.ts'
 import { guardarRascunho, usarDados } from '../estado/dados.ts'
+import { chaveDoNome } from '../regras/falas.ts'
 import { MINIMO_DE_JOGADORES } from '../regras/jogo.ts'
 import { juntarNomes, listarNomes, mesmoNome, separarNomes } from '../regras/nomes.ts'
 import type { Config } from '../regras/tipos.ts'
+import { usarGravacoes } from '../voz/gravacoes.ts'
+import { Gravador, nomeParaGravar, type ParaGravar } from './Gravador.tsx'
 import '../estilo/cadastro.css'
 
 interface Props {
   aoVoltar: () => void
   aoSortear: () => void
   aoMontar: () => void
+  aoAbrirVoz: () => void
 }
 
-export function Cadastro({ aoVoltar, aoSortear, aoMontar }: Props) {
-  const { rascunho, conhecidos } = usarDados()
+export function Cadastro({ aoVoltar, aoSortear, aoMontar, aoAbrirVoz }: Props) {
+  const { rascunho, conhecidos, ajustes } = usarDados()
+  const gravacoes = usarGravacoes()
+  const voz = useVozDisponivel()
   const { nomes, config } = rascunho
   const [digitando, setDigitando] = useState('')
   const [aviso, setAviso] = useState('')
+  const [gravando, setGravando] = useState<ParaGravar[] | null>(null)
   const campo = useRef<HTMLTextAreaElement>(null)
-  useVoltar(aoVoltar)
-  useCorDaBarra('#f3d79b')
+  useVoltar(gravando ? () => setGravando(null) : aoVoltar)
+  useCorDaBarra(gravando ? '#03111f' : '#f3d79b')
 
   const mudarConfig = (mudanca: Partial<Config>) => guardarRascunho({ nomes, config: { ...config, ...mudanca } })
 
@@ -47,9 +55,12 @@ export function Cadastro({ aoVoltar, aoSortear, aoMontar }: Props) {
   const faltam = MINIMO_DE_JOGADORES - nomes.length
   const sobraUm = config.modo === 'duplas' && nomes.length % 2 === 1
   const pronto = faltam <= 0 && !sobraUm
+  /** Quem narra é a voz gravada, mas estes nomes ninguém gravou */
+  const semVoz = ajustes.narrador && voz === 'gravada' ? nomes.filter((n) => !gravacoes.has(chaveDoNome(n))) : []
 
   return (
-    <main className="tela cadastro">
+    <>
+    <main className="tela cadastro" inert={gravando !== null}>
       <header className="cadastro-topo">
         <button type="button" className="redondo" aria-label="Voltar" onClick={aoVoltar}>
           <Icone nome="voltar" />
@@ -87,6 +98,13 @@ export function Cadastro({ aoVoltar, aoSortear, aoMontar }: Props) {
                 </li>
               ))}
             </ul>
+
+            {semVoz.length > 0 && (
+              <div className="falta-voz">
+                <p>O locutor ainda não sabe falar {listarNomes(semVoz.length > 3 ? [...semVoz.slice(0, 2), `mais ${semVoz.length - 2}`] : semVoz)}.</p>
+                <button type="button" onClick={() => setGravando(semVoz.map(nomeParaGravar))}><Icone nome="voz" tamanho={20} /> Gravar</button>
+              </div>
+            )}
 
             {sugestoes.length > 0 && (
               <div className="sugestoes">
@@ -139,7 +157,14 @@ export function Cadastro({ aoVoltar, aoSortear, aoMontar }: Props) {
                 <input id="fim-da-quadra" type="time" value={config.fimDaQuadra} onChange={(e) => mudarConfig({ fimDaQuadra: e.target.value })} />
                 <small>O placar avisa quando estiver acabando.</small>
               </label>
-              <div style={{ marginTop: 12 }}>
+              <button type="button" className="linha-de-escolha" onClick={aoAbrirVoz}>
+                <span>
+                  Voz do locutor
+                  <small>{!ajustes.narrador || !voz ? 'Sem locutor. Grave a sua voz!' : voz === 'gravada' ? 'Voz gravada' : 'Voz do celular'}</small>
+                </span>
+                <b>Trocar</b>
+              </button>
+              <div>
                 <Chave ligado={config.foto !== false} aoMudar={(foto) => mudarConfig({ foto })} titulo="Foto dos campeões no final" detalhe="Com coroa e troféu, pronta para postar." />
               </div>
             </section>
@@ -158,6 +183,9 @@ export function Cadastro({ aoVoltar, aoSortear, aoMontar }: Props) {
         )}
       </footer>
     </main>
+    {/* Abre por cima: ao fechar, o cadastro continua como estava. */}
+    {gravando && <Gravador itens={gravando} nomes={nomes} aoFechar={() => setGravando(null)} />}
+    </>
   )
 }
 

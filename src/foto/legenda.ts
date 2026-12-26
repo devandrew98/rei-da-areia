@@ -1,12 +1,17 @@
 // O que vai escrito na foto dos campeões: sai da noite marcada no app,
 // ou começa quase em branco quando a pessoa só quer fazer a foto.
 import { nomeDe } from '../componentes/TextoDaDupla.ts'
-import { campeoes, empatadosNoTopo } from '../regras/ranking.ts'
+import { campeoes, empatadosNoTopo, podio, ranking } from '../regras/ranking.ts'
 import type { Sessao } from '../regras/tipos.ts'
+import type { Premiacao } from './premios.ts'
 
 export interface Legenda {
   /** Quantos ganharam. null = foto avulsa: vale o número de coroas que a pessoa deixar */
   campeoes: number | null
+  /** Quantos ganham cada prêmio, quando a turma toda está na foto */
+  premiacao: Premiacao
+  /** Quanta gente joga na turma (na foto avulsa ninguém sabe: vale o máximo) */
+  pessoas: number
   /** null = título automático, conforme quantos ganharam */
   titulo: string | null
   nomes: string
@@ -37,11 +42,21 @@ function nomeDoEvento(turma: string, quando: number) {
   return `${turma || 'Futevôlei'}, ${dia}/${mes}/${ano}`
 }
 
+/** Coroa, prata e bronze seguem o pódio. A lanterna vai para quem ficou por último, fora dele. */
+function premiacaoDaNoite(s: Sessao): Premiacao {
+  const degraus = podio(s).map((d) => d.flatMap((l) => l.ids))
+  const resto = ranking(s).filter((l) => !l.ids.some((id) => degraus.flat().includes(id)))
+  const ultimos = resto.filter((l) => l.vitorias === resto.at(-1)!.vitorias).flatMap((l) => l.ids)
+  return { coroa: degraus[0]?.length ?? 2, prata: degraus[1]?.length ?? 0, bronze: degraus[2]?.length ?? 0, lanterna: ultimos.length }
+}
+
 export function legendaDaNoite(s: Sessao): Legenda {
   const donos = campeoes(s)
   const deles = s.resultados.filter((r) => r.vencedores.some((id) => donos.includes(id)))
   return {
     campeoes: donos.length || null,
+    premiacao: premiacaoDaNoite(s),
+    pessoas: s.jogadores.length,
     titulo: null,
     nomes: nomesColados(donos.map((id) => nomeDe(s, id))),
     vitorias: empatadosNoTopo(s)[0]?.vitorias ?? 0,
@@ -53,17 +68,18 @@ export function legendaDaNoite(s: Sessao): Legenda {
 
 /** Foto sem ter marcado jogo nenhum. */
 export const legendaAvulsa = (turma: string, quando = Date.now()): Legenda => ({
-  campeoes: null, titulo: null, nomes: '', vitorias: null, noite: null, evento: nomeDoEvento(turma, quando), quando,
+  campeoes: null, premiacao: { coroa: 2, prata: 2, bronze: 2, lanterna: 2 }, pessoas: 14,
+  titulo: null, nomes: '', vitorias: null, noite: null, evento: nomeDoEvento(turma, quando), quando,
 })
 
 /** Títulos prontos, conforme quantas pessoas ganharam. */
 export const titulosPara = (n: number) =>
   n === 1
-    ? ['Rei da Areia', 'Rainha da Areia', 'Campeão da Areia', 'Campeã da Areia']
-    : ['Reis da Areia', 'Rainhas da Areia', ...(n === 2 ? ['Rei e Rainha da Areia'] : []), 'Campeões da Areia', 'Campeãs da Areia']
+    ? ['Rei da Arena', 'Rainha da Arena', 'Campeão da Noite', 'Campeã da Noite']
+    : ['Reis da Arena', 'Rainhas da Arena', ...(n === 2 ? ['Rei e Rainha da Arena'] : []), 'Campeões da Noite', 'Campeãs da Noite']
 
 /** O que aparece no lugar dos nomes enquanto ninguém escreveu. */
-const semNomes = (n: number) => (n === 1 ? 'Quem manda na areia' : n === 2 ? 'Dupla campeã' : n === 3 ? 'Trio campeão' : 'Time campeão')
+const semNomes = (n: number) => (n === 1 ? 'Quem manda na arena' : n === 2 ? 'Dupla campeã' : n === 3 ? 'Trio campeão' : 'Time campeão')
 
 /** Passa a legenda para os textos que a moldura escreve. */
 export function textosDaLegenda(l: Legenda, quantos: number) {

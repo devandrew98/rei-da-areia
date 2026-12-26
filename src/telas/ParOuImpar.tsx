@@ -6,9 +6,10 @@ import { Icone } from '../componentes/Icone.tsx'
 import { nomeDe, nomesDe } from '../componentes/TextoDaDupla.ts'
 import { Mao } from '../desenhos/Mao.tsx'
 import { vibrar } from '../efeitos/celular.ts'
-import { calar, narrar } from '../efeitos/narrador.ts'
+import { calar, duracaoDaFala, narrar } from '../efeitos/narrador.ts'
 import * as som from '../efeitos/som.ts'
 import { jogar } from '../estado/dados.ts'
+import { falas } from '../regras/falas.ts'
 import { decidirParOuImpar } from '../regras/jogo.ts'
 import { sortearNumero } from '../regras/sorteio.ts'
 import type { Sessao } from '../regras/tipos.ts'
@@ -43,12 +44,14 @@ export function ParOuImpar({ sessao, aoDesfazer }: { sessao: Sessao; aoDesfazer:
   async function tirarNoApp() {
     setMomento('balanco')
     setDedos([0, 0])
-    void narrar('Par... ou... ímpar!', 1)
+    void narrar(falas.parOuImpar())
+    // As três batidas da mão acompanham o "par… ou… ímpar!" de quem gravou.
+    const batida = Math.max(520, (duracaoDaFala(falas.parOuImpar()) * 1000) / 3)
     for (let i = 1; i <= 3; i++) {
       setBalanco(i)
       som.toque()
       vibrar(25)
-      await new Promise((r) => setTimeout(r, 520))
+      await new Promise((r) => setTimeout(r, batida))
       if (!vivo.current) return
     }
     // De 0 a 5 dedos: tem 3 pares e 3 ímpares, então é justo.
@@ -58,7 +61,7 @@ export function ParOuImpar({ sessao, aoDesfazer }: { sessao: Sessao; aoDesfazer:
     const total = novos[0] + novos[1]
     som.impacto(total % 2 ? 'mar' : 'sol')
     vibrar([40, 40, 120])
-    void narrar(`Deu ${total}! ${total % 2 ? 'Ímpar' : 'Par'}! ${nomes[total % 2]} joga com ${nomeDe(sessao, esperando)}!`)
+    void narrar(falas.deu(total, nomes[total % 2], nomeDe(sessao, esperando)))
   }
 
   return (
